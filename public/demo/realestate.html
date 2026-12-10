@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DEMO listing on realestate.com.au (mock)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #E8F7FD; color: #0E2A3A; }
+    .demo { background: #FFD60A; padding: .6rem 1rem; font-weight: 700; border-bottom: 6px solid #8FD3F4; }
+    main { max-width: 760px; margin: 1.25rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
+    .panel { background: #fff; border: 1px solid #B9E4F7; border-top: 5px solid #FFD60A; border-radius: 10px; padding: 1rem; }
+    .price { font-weight: 700; color: #0B5C84; font-size: 1.2rem; }
+    .muted { color: #3F4F5C; }
+    .hidden { display: none; }
+    iframe { width: 100%; height: 360px; border: 1px solid #B9E4F7; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="demo" role="note">DEMO. This is a local mock of a realestate.com.au listing. It is not on realestate.com.au.</div>
+  <main>
+    <p id="status" class="muted" role="status">Loading the demo listing…</p>
+    <article id="listing" class="panel hidden">
+      <div class="price" id="price"></div>
+      <h1 id="address" style="font-size:1.4rem;margin:.25rem 0"></h1>
+      <p id="place" class="muted"></p>
+      <p id="facts"></p>
+      <p id="description"></p>
+      <p class="muted" id="ref"></p>
+    </article>
+    <section id="tour" class="panel hidden">
+      <h2 style="font-size:1.1rem;margin:0 0 .5rem">3D view (demo)</h2>
+      <iframe id="tourFrame" title="3D view (demo)" loading="lazy"></iframe>
+    </section>
+  </main>
+  <script>
+    (function () {
+      var id = new URLSearchParams(location.search).get('id') || '';
+      var status = document.getElementById('status');
+      fetch('/api/public/demo/realestate/' + encodeURIComponent(id))
+        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (r) {
+          if (!r.ok) { status.textContent = r.body.error || 'Listing not found.'; return; }
+          var p = r.body.property;
+          var money = function (n) { return new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(n); };
+          document.getElementById('price').textContent = p.listingType === 'lease' ? money(p.price / 52) + ' / week' : money(p.price);
+          document.getElementById('address').textContent = p.address;
+          document.getElementById('place').textContent = p.suburb + ' NSW ' + p.postcode;
+          document.getElementById('facts').textContent = p.bedrooms + ' bed · ' + p.bathrooms + ' bath · ' + p.parking + ' car';
+          document.getElementById('description').textContent = p.description || '';
+          document.getElementById('ref').textContent = 'Demo listing reference ' + r.body.externalId;
+          document.getElementById('listing').classList.remove('hidden');
+          if (p.virtualTourUrl) {
+            document.getElementById('tourFrame').src = p.virtualTourUrl;
+            document.getElementById('tour').classList.remove('hidden');
+          }
+          status.classList.add('hidden');
+        })
+        .catch(function () { status.textContent = 'Could not load the demo listing.'; });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DEMO 360 view</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0E2A3A; font-family: system-ui, sans-serif; overflow: hidden; }
+    #view { position: absolute; inset: 0; overflow: hidden; cursor: grab; user-select: none; }
+    #view.dragging { cursor: grabbing; }
+    #scene { position: absolute; top: 0; left: 0; height: 100%; width: auto; pointer-events: none; }
+    .tag { position: absolute; left: 0; right: 0; top: 0; background: #FFD60A; color: #0E2A3A; font-weight: 700; padding: .4rem .8rem; font-size: .9rem; z-index: 2; }
+    .controls { position: absolute; right: .6rem; bottom: .6rem; display: flex; gap: .4rem; z-index: 2; }
+    button { font: inherit; font-weight: 600; padding: .4rem .8rem; background: #FFD60A; color: #0E2A3A; border: 1px solid #E0B400; border-radius: 6px; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #8FD3F4; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div class="tag" role="note">DEMO 360° view. Sample artwork, not a real scan of any property. Drag, or use the buttons, to look around.</div>
+  <div id="view" tabindex="0" aria-label="360 degree sample view. Use the left and right arrow keys to look around.">
+    <img id="scene" src="/demo/panorama-scene.svg" alt="Sample living room, 360 degree demo">
+  </div>
+  <div class="controls">
+    <button type="button" id="left" aria-label="Look left">◀</button>
+    <button type="button" id="right" aria-label="Look right">▶</button>
+  </div>
+  <script>
+    (function () {
+      var view = document.getElementById('view');
+      var scene = document.getElementById('scene');
+      var x = 0; var dragging = false; var lastX = 0;
+      function clamp() {
+        var max = Math.max(0, scene.getBoundingClientRect().width - view.clientWidth);
+        x = Math.min(0, Math.max(-max, x));
+        scene.style.transform = 'translateX(' + x + 'px)';
+      }
+      function turn(dx) { x += dx; clamp(); }
+      view.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; view.classList.add('dragging'); });
+      window.addEventListener('pointerup', function () { dragging = false; view.classList.remove('dragging'); });
+      window.addEventListener('pointermove', function (e) { if (dragging) { turn(e.clientX - lastX); lastX = e.clientX; } });
+      view.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') turn(60); if (e.key === 'ArrowRight') turn(-60); });
+      document.getElementById('left').addEventListener('click', function () { turn(120); });
+      document.getElementById('right').addEventListener('click', function () { turn(-120); });
+      window.addEventListener('resize', clamp);
+      scene.addEventListener('load', clamp);
+      clamp();
+    })();
+  </script>
+</body>
+</html>

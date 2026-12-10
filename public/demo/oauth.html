@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DEMO sign-in: calendar</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #E8F7FD; color: #0E2A3A; }
+    .demo { background: #FFD60A; padding: .6rem 1rem; font-weight: 700; border-bottom: 6px solid #8FD3F4; }
+    main { max-width: 460px; margin: 2rem auto; background: #fff; border: 1px solid #B9E4F7; border-top: 5px solid #8FD3F4; border-radius: 10px; padding: 1.25rem; }
+    button { font: inherit; font-weight: 600; padding: .6rem 1rem; background: #FFD60A; border: 1px solid #E0B400; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #FFC300; }
+    :focus-visible { outline: 3px solid #0B6BA8; outline-offset: 2px; }
+    .muted { color: #3F4F5C; }
+  </style>
+</head>
+<body>
+  <div class="demo" role="note">DEMO. This is a simulated sign-in page. No real account is contacted.</div>
+  <main>
+    <h1 style="font-size:1.3rem;margin:0 0 .5rem" id="title">Connect calendar (demo)</h1>
+    <p class="muted" id="intro"></p>
+    <p><button type="button" id="allow">Allow demo access</button>
+    <button type="button" id="deny">Cancel</button></p>
+    <p id="result" role="status" style="font-weight:600"></p>
+  </main>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var provider = q.get('provider') === 'outlook' ? 'outlook' : 'google';
+      var state = q.get('state') || '';
+      var name = provider === 'google' ? 'Google Calendar' : 'Outlook Calendar';
+      document.title = 'DEMO sign-in: ' + name;
+      document.getElementById('title').textContent = 'Connect ' + name + ' (demo)';
+      document.getElementById('intro').textContent = 'A simulated account will be linked to this CRM. Events will be recorded locally, not sent to ' + name + '.';
+      var out = document.getElementById('result');
+      document.getElementById('allow').addEventListener('click', function () {
+        if (!state) { out.textContent = 'This link has no sign-in state. Start again from the CRM.'; return; }
+        var url = '/api/calendar/connections/' + encodeURIComponent(provider) + '/callback?code=demo-code&state=' + encodeURIComponent(state);
+        fetch(url).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+          .then(function (r) {
+            out.textContent = r.ok ? 'Connected (demo). You can close this tab and refresh the CRM.' : (r.body.error || 'Could not connect.');
+            out.className = r.ok ? 'ok' : '';
+          })
+          .catch(function () { out.textContent = 'Could not reach the CRM.'; });
+      });
+      document.getElementById('deny').addEventListener('click', function () { window.close(); out.textContent = 'Cancelled. Nothing was connected.'; });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="900" viewBox="0 0 2400 900">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8F7FD"/><stop offset="1" stop-color="#CDEBFA"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3D27A"/><stop offset="1" stop-color="#E0B400"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD3F4"/><stop offset="1" stop-color="#E8F7FD"/></linearGradient>
+  </defs>
+  <rect width="2400" height="900" fill="url(#wall)"/>
+  <!-- windows with sky -->
+  <g id="windows">
+    <rect x="120" y="120" width="380" height="380" fill="url(#sky)" stroke="#0E2A3A" stroke-width="14"/>
+    <line x1="310" y1="120" x2="310" y2="500" stroke="#0E2A3A" stroke-width="10"/>
+    <rect x="1000" y="120" width="380" height="380" fill="url(#sky)" stroke="#0E2A3A" stroke-width="14"/>
+    <line x1="1190" y1="120" x2="1190" y2="500" stroke="#0E2A3A" stroke-width="10"/>
+    <rect x="1900" y="120" width="380" height="380" fill="url(#sky)" stroke="#0E2A3A" stroke-width="14"/>
+    <line x1="2090" y1="120" x2="2090" y2="500" stroke="#0E2A3A" stroke-width="10"/>
+  </g>
+  <!-- wall art -->
+  <rect x="640" y="170" width="220" height="150" fill="#FFD60A" stroke="#0E2A3A" stroke-width="8"/>
+  <circle cx="750" cy="245" r="42" fill="#8FD3F4"/>
+  <rect x="1500" y="190" width="180" height="120" fill="#fff" stroke="#0E2A3A" stroke-width="8"/>
+  <path d="M1520 290 L1570 230 L1610 270 L1650 240 L1660 290 Z" fill="#8FD3F4"/>
+  <!-- floor -->
+  <rect y="560" width="2400" height="340" fill="url(#floor)"/>
+  <line x1="0" y1="560" x2="2400" y2="560" stroke="#0E2A3A" stroke-width="6"/>
+  <!-- sofa -->
+  <g id="sofa">
+    <rect x="620" y="480" width="520" height="150" rx="24" fill="#0B5C84"/>
+    <rect x="600" y="430" width="560" height="110" rx="26" fill="#0E2A3A"/>
+    <rect x="600" y="600" width="40" height="60" fill="#0E2A3A"/>
+    <rect x="1100" y="600" width="40" height="60" fill="#0E2A3A"/>
+    <rect x="700" y="400" width="120" height="60" rx="14" fill="#FFD60A"/>
+    <rect x="860" y="400" width="120" height="60" rx="14" fill="#8FD3F4"/>
+  </g>
+  <!-- coffee table and rug -->
+  <ellipse cx="1000" cy="720" rx="420" ry="60" fill="#8FD3F4" opacity="0.6"/>
+  <rect x="900" y="680" width="200" height="30" rx="6" fill="#0E2A3A"/>
+  <!-- lamp -->
+  <rect x="1800" y="520" width="16" height="240" fill="#0E2A3A"/>
+  <path d="M1740 520 L1900 520 L1870 440 L1770 440 Z" fill="#FFD60A" stroke="#0E2A3A" stroke-width="6"/>
+  <!-- plant -->
+  <rect x="2230" y="620" width="90" height="120" fill="#0E2A3A"/>
+  <ellipse cx="2275" cy="520" rx="110" ry="130" fill="#8FD3F4" stroke="#0E2A3A" stroke-width="6"/>
+  <!-- door -->
+  <rect x="2330" y="260" width="10" height="300" fill="#0E2A3A"/>
+  <text x="1200" y="860" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" font-weight="700" fill="#0E2A3A">DEMO SAMPLE ARTWORK · NOT A REAL SCAN</text>
+</svg>

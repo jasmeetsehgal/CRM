@@ -31,6 +31,7 @@ function propertyFilter(query) {
   if (query.propertyType) filter.propertyType = query.propertyType;
   if (query.status) filter.status = query.status;
   if (query.bedrooms) filter.bedrooms = { $gte: Number(query.bedrooms) };
+  if (query.bathrooms) filter.bathrooms = { $gte: Number(query.bathrooms) };
   if (query.minPrice || query.maxPrice) {
     filter.price = {};
     if (query.minPrice) filter.price.$gte = Number(query.minPrice);

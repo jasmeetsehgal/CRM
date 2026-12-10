@@ -10,7 +10,7 @@ const { canAccess, canEdit, isListingAgent } = require('../services/access');
 const { matchBuyersForProperty, MIN_SCORE_DEFAULT } = require('../services/match');
 const { checkinUrl, qrSvg } = require('../services/qr');
 const { isFeedable } = require('../services/reaxml');
-const { publishListing, PortalError } = require('../services/portal-publish');
+const { publishListing, PortalError, portalStatus } = require('../services/portal-publish');
 const config = require('../config');
 const { parsePaging, isObjectId, notFound, forbidden, propertyFilter } = require('./helpers');
 
@@ -73,6 +73,9 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+// Whether the realestate.com.au publish adapter is switched on and configured. Nothing is sent by this call.
+router.get('/portal/status', (_req, res) => res.json(portalStatus(config.portal)));
+
 router.get('/:id', async (req, res, next) => {
   try {
     if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
@@ -98,7 +101,7 @@ router.patch('/:id', async (req, res, next) => {
 
     const editable = [
       'address', 'suburb', 'state', 'postcode', 'listingType', 'propertyType', 'status', 'price',
-      'bedrooms', 'bathrooms', 'parking', 'landArea', 'floorArea', 'description', 'features', 'images', 'isPublic',
+      'bedrooms', 'bathrooms', 'parking', 'landArea', 'floorArea', 'description', 'features', 'images', 'isPublic', 'virtualTourUrl',
     ];
     for (const key of editable) if (body[key] !== undefined) property[key] = body[key];
     applyCoordinates(body, property);
@@ -235,6 +238,7 @@ router.post('/:id/publish', async (req, res, next) => {
       const result = await publishListing(property.toObject(), { config: config.portal });
       property.portal.status = 'published';
       property.portal.externalId = result.externalId || undefined;
+      property.portal.url = result.url || undefined;
       property.portal.publishedAt = new Date();
       property.portal.lastError = undefined;
     } catch (err) {

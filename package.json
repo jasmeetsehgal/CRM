@@ -10,7 +10,7 @@
     "start": "node src/server.js",
     "seed": "node scripts/seed.js",
     "test": "node --test test/*.test.js",
-    "test:unit": "node --test test/commission.test.js test/access.test.js test/match.test.js test/inspection.test.js test/automation.test.js test/auth.test.js test/alerts-feed.test.js test/portal.test.js test/calendar.test.js test/calendar-sync.test.js test/staff-ui.test.js test/fixes.test.js test/security.test.js",
+    "test:unit": "node --test test/commission.test.js test/access.test.js test/match.test.js test/inspection.test.js test/automation.test.js test/auth.test.js test/alerts-feed.test.js test/portal.test.js test/calendar.test.js test/calendar-sync.test.js test/staff-ui.test.js test/fixes.test.js test/security.test.js test/website-sync.test.js test/demo-modes.test.js",
     "test:e2e": "node --test test/e2e/*.e2e.test.js"
   },
   "repository": {

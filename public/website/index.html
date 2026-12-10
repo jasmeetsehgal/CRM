@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sydney homes for sale and rent</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23FFD60A'/%3E%3Crect y='11' width='16' height='5' fill='%238FD3F4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="site-head">
+    <a class="brand" href="/website/">Sydney Homes</a>
+    <nav><a href="/website/">All homes</a><a href="#enquire">Contact us</a></nav>
+  </header>
+  <main class="layout">
+    <aside class="filters panel">
+      <h2>Find a home</h2>
+      <form id="filters">
+        <label>Suburb <input name="suburb" placeholder="e.g. Pyrmont" list="suburbs"></label>
+        <datalist id="suburbs"></datalist>
+        <label>Buy or rent
+          <select name="listingType"><option value="">Any</option><option value="sale">For sale</option><option value="lease">For rent</option></select>
+        </label>
+        <label>Property type
+          <select name="propertyType"><option value="">Any</option><option value="house">House</option><option value="apartment">Apartment</option><option value="townhouse">Townhouse</option><option value="villa">Villa</option><option value="terrace">Terrace</option><option value="studio">Studio</option><option value="land">Land</option></select>
+        </label>
+        <div class="two">
+          <label>Min price <input name="minPrice" type="number" min="0" step="10000"></label>
+          <label>Max price <input name="maxPrice" type="number" min="0" step="10000"></label>
+        </div>
+        <div class="two">
+          <label>Bedrooms (min) <select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <label>Bathrooms (min) <select name="bathrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option></select></label>
+        </div>
+        <div class="row">
+          <button type="submit">Search</button>
+          <button type="button" class="ghost" id="clearFilters">Clear</button>
+        </div>
+      </form>
+    </aside>
+    <section>
+      <p id="count" class="muted" role="status"></p>
+      <div id="results" class="cards"></div>
+      <div class="pager row">
+        <button type="button" class="ghost" id="prev">Previous</button>
+        <span id="pageLabel" class="muted"></span>
+        <button type="button" class="ghost" id="next">Next</button>
+      </div>
+    </section>
+  </main>
+  <footer class="site-foot" id="enquire">
+    <h2>Contact us about a home</h2>
+    <form id="enquiry" class="enquiry">
+      <label>Name <input name="name" required></label>
+      <label>Email <input name="email" type="email" required></label>
+      <label>Phone (optional) <input name="phone"></label>
+      <label>I want to
+        <select name="intent"><option value="buy">Buy</option><option value="rent">Rent</option><option value="sell">Sell</option><option value="appraisal">Get an appraisal</option><option value="general">General enquiry</option></select>
+      </label>
+      <label>Message <textarea name="message" rows="3" required></textarea></label>
+      <button type="submit">Send</button>
+      <p id="enquiryMsg" class="msg" role="status"></p>
+    </form>
+  </footer>
+  <script src="site.js"></script>
+  <script src="listings.js"></script>
+</body>
+</html>

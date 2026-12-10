@@ -96,7 +96,7 @@ test('every endpoint the staff screens call is a real route', async () => {
   const id = '6b19fd2e44e9260a2d10a77b';
   try {
     for (const [name, def] of Object.entries(L.ENDPOINTS)) {
-      const url = base + L.fillPath(def.path, { id });
+      const url = base + L.fillPath(def.path, { id, provider: 'google' });
       const res = await fetch(url, { method: def.method, headers: { 'Content-Type': 'application/json' }, body: def.method === 'GET' ? undefined : '{}' });
       // 404 means the route is missing. 400 or 401 means it exists and rejected the call before touching the database.
       assert.notEqual(res.status, 404, `${name} (${def.method} ${def.path}) is not a route`);

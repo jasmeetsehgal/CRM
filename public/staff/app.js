@@ -98,7 +98,7 @@
     }
     status('Loading…');
     const render = views[id];
-    Promise.resolve(render())
+    return Promise.resolve(render())
       .then((html) => { $('view').innerHTML = html; status(''); applyFlash(); })
       .catch((err) => { if (err.message !== 'Signed out') status(err.message, 'error'); });
   }
@@ -110,6 +110,63 @@
     state.flash = null;
     const el = f && document.querySelector(`[data-msg="${f.key}"]`);
     if (el) { el.textContent = f.text; el.className = `msg ${f.ok ? 'ok' : 'error'}`; }
+  }
+
+  // Calendar sync panel: Google and Outlook connect, disconnect and status. iCloud uses a read-only feed link.
+  function syncPanel(conn) {
+    const names = { google: 'Google Calendar', outlook: 'Outlook Calendar' };
+    const rows = conn.data.filter((c) => c.provider !== 'icloud').map((c) => {
+      let state;
+      if (!c.enabled) state = 'Not configured on this server';
+      else if (!c.connected && conn.demo) state = 'Not connected (demo sandbox, no real account)';
+      else if (c.connected) state = (conn.demo ? 'Connected (demo)' : 'Connected') + (c.lastSyncedAt ? ', last synced ' + when(c.lastSyncedAt) : '');
+      else state = 'Not connected';
+      if (c.lastError) state += '. Last error: ' + c.lastError;
+      const action = c.connected
+        ? `<button class="ghost" type="button" data-action="sync-disconnect" data-provider="${c.provider}">Disconnect</button>`
+        : `<button class="ghost" type="button" data-action="sync-connect" data-provider="${c.provider}"${c.enabled ? '' : ' disabled'}>Connect</button>`;
+      return `<tr><td>${names[c.provider]}</td><td>${esc(state)}</td><td>${action}</td></tr>`;
+    }).join('');
+    return `
+      <section class="panel">
+        <h2>Calendar sync ${conn.demo ? '<span class="badge">DEMO MODE</span>' : ''}</h2>
+        ${conn.demo ? '<p class="msg"><strong>Demo mode:</strong> connections and events stay on this server. Google and Outlook are never contacted.</p>' : ''}
+        <p class="muted">Your CRM calendar is pushed to the calendars below. Sync is one way, from the CRM to the provider.${conn.tokenKeyConfigured ? '' : ' Connecting needs CALENDAR_TOKEN_KEY on the server.'}</p>
+        <table><thead><tr><th>Calendar</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="row"><button class="ghost" type="button" data-action="sync-now">Sync now</button></div>
+        <h3>Apple Calendar (iCloud)</h3>
+        <p class="muted">Create a private link and add it in Calendar on your Mac or iPhone as a subscribed calendar. Creating a new link stops the old one working.</p>
+        <button type="button" data-action="feed-create">Create my calendar link</button>
+        <div id="feedBox"></div>
+      </section>`;
+  }
+
+  // 3D view editor: paste a Matterport or similar https link, or use the built-in demo 360 sample.
+  function tourPanel(p) {
+    const url = p.virtualTourUrl || '';
+    const preview = url
+      ? `<iframe title="3D view of ${esc(p.address)}" src="${esc(url)}" style="width:100%;height:340px;border:1px solid #B9E4F7;border-radius:8px" loading="lazy"></iframe>`
+      : '<p class="muted">No 3D view yet.</p>';
+    return `
+      <section class="panel" style="margin-top:1rem">
+        <h2>3D view: ${esc(p.address)}</h2>
+        <p class="muted">Use an https link from a 3D tour provider, or the demo 360 sample (sample artwork, not a real scan).</p>
+        <div class="form-grid">
+          <label>3D view link <input id="tourUrl" type="text" value="${esc(url)}" placeholder="https://… or /demo/panorama.html"></label>
+          <button type="button" data-action="tour-save">Save 3D view</button>
+          <button type="button" class="ghost" data-action="tour-demo">Use demo 360 sample</button>
+        </div>
+        ${preview}
+      </section>`;
+  }
+
+  function feedBox(out) {
+    return `
+      <div class="form-grid" style="margin-top:.6rem">
+        <label>Subscribe URL <input id="feedUrl" readonly value="${esc(out.webcalUrl)}"></label>
+        <button class="ghost" type="button" data-action="copy-link" data-target="feedUrl">Copy link</button>
+      </div>
+      <p class="muted">${esc(out.note)}</p>`;
   }
 
   // Each view returns HTML. Event handlers are attached once, in the delegated listeners below.
@@ -139,7 +196,8 @@
     },
 
     async properties() {
-      const data = await api('properties', { query: { limit: 50 } });
+      const [data, portal] = await Promise.all([api('properties', { query: { limit: 50 } }), api('portalStatus')]);
+      state.portalDemo = Boolean(portal.demo);
       state.properties = data.data;
       const rows = data.data.map((p) => `
         <tr>
@@ -148,13 +206,19 @@
           <td>${money(p.price)}</td>
           <td>${p.bedrooms} bed · ${p.bathrooms} bath · ${p.parking} car</td>
           <td><span class="badge">${esc(p.status)}</span></td>
+          <td><label class="inline"><input type="checkbox" data-action="website-toggle" data-id="${esc(p._id)}"${p.isPublic ? ' checked' : ''}> Show on website</label></td>
+          <td><button class="ghost" type="button" data-action="tour-open" data-id="${esc(p._id)}">3D view</button>${p.virtualTourUrl ? ' <span class="badge">3D</span>' : ''}</td>
+          <td><button class="ghost" type="button" data-action="portal-publish" data-id="${esc(p._id)}"${portal.ready ? '' : ' disabled'} title="${esc(portal.message)}">Publish to realestate.com.au</button>
+            <div class="muted">${p.portal && p.portal.status === 'published' ? 'Live' + (portal.demo ? ' (demo)' : '') : (p.portal && p.portal.status ? 'Status: ' + esc(p.portal.status) : (portal.ready ? 'Not published' : 'Off'))}</div>${p.portal && p.portal.url ? `<a href="${esc(p.portal.url)}" target="_blank" rel="noopener">Open ${portal.demo ? 'demo ' : ''}listing</a>` : ''}</td>
           <td><button class="ghost" type="button" data-action="property-matches" data-id="${esc(p._id)}">Buyer matches</button></td>
         </tr>`).join('');
       return `
         <section class="panel">
           <h2>Properties (${data.total})</h2>
-          <table><thead><tr><th>Address</th><th>Type</th><th>Price</th><th>Size</th><th>Status</th><th></th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="6">No properties yet.</td></tr>'}</tbody></table>
+          <p class="muted"><strong>realestate.com.au:</strong> ${esc(portal.message)}</p>
+          <table><thead><tr><th>Address</th><th>Type</th><th>Price</th><th>Size</th><th>Status</th><th>Website</th><th>realestate.com.au</th><th>3D view</th><th></th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="9">No properties yet.</td></tr>'}</tbody></table>
+          <div id="tourPanel"></div>
           <div id="propertyMatches"></div>
         </section>
         <section class="panel">
@@ -170,6 +234,7 @@
             <label>Bathrooms <input name="bathrooms" type="number" min="0" value="0"></label>
             <label>Parking <input name="parking" type="number" min="0" value="0"></label>
             <label>Description <textarea name="description" rows="2"></textarea></label>
+            <label>3D view link (optional) <input name="virtualTourUrl" placeholder="https://… or /demo/panorama.html"></label>
             <button type="submit">Save property</button>
           </form>
           <p class="msg" data-msg="property"></p>
@@ -274,20 +339,23 @@
     },
 
     async calendar() {
-      const data = await api('calendarEvents');
+      const [data, conn] = await Promise.all([api('calendarEvents'), api('calendarConnections')]);
+      state.calendarDemo = Boolean(conn.demo);
       const items = data.data || data;
       const rows = items.map((e) => `
         <tr>
           <td>${esc(when(e.startsAt))}</td><td>${esc(e.kind === 'follow_up' ? 'Follow-up' : 'Appointment')}</td>
           <td>${esc(e.title)}${e.location ? '<br><span class="muted">' + esc(e.location) + '</span>' : ''}</td>
           <td><span class="badge">${esc(e.status)}</span></td>
+          <td>${Object.entries(e.remoteIds || {}).filter(([, id]) => id).map(([p, id]) => `<span class="badge">${esc(p)}${String(id).startsWith('demo-') ? ' (demo)' : ''}</span>`).join(' ') || '<span class="muted">Not synced</span>'}</td>
           <td>${e.status === 'scheduled' ? `<button class="ghost" type="button" data-action="event-cancel" data-id="${esc(e._id)}">Cancel</button>` : ''}</td>
         </tr>`).join('');
       return `
+        ${syncPanel(conn)}
         <section class="panel">
           <h2>Calendar</h2>
-          <table><thead><tr><th>When</th><th>Kind</th><th>Title</th><th>Status</th><th></th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="5">Nothing scheduled in this window.</td></tr>'}</tbody></table>
+          <table><thead><tr><th>When</th><th>Kind</th><th>Title</th><th>Status</th><th>Synced to</th><th></th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6">Nothing scheduled in this window.</td></tr>'}</tbody></table>
           <p class="msg" data-msg="event"></p>
         </section>
         <section class="panel">
@@ -375,6 +443,46 @@
       } else if (action === 'event-cancel') {
         await api('calendarCancel', { id: btn.dataset.id }, {});
         route();
+      } else if (action === 'sync-connect') {
+        const out = await api('calendarConnect', { provider: btn.dataset.provider });
+        window.open(out.authorizeUrl, '_blank', 'noopener');
+        status('Finish signing in to ' + btn.dataset.provider + ' in the new tab, then come back and refresh.', 'ok');
+      } else if (action === 'sync-disconnect') {
+        const out = await api('calendarDisconnect', { provider: btn.dataset.provider }, undefined);
+        route().then(() => status(out.note || 'Disconnected.', 'ok'));
+      } else if (action === 'sync-now') {
+        const out = await api('calendarSync', {}, {});
+        const summary = out.results.map((r) => (r.error || r.skipped)
+          ? `${r.provider}: ${r.error || r.skipped}`
+          : `${r.provider}${state.calendarDemo ? ' (demo)' : ''}: ${r.created} created, ${r.updated} updated, ${r.failed} failed`).join('. ');
+        route().then(() => status(summary || 'Nothing to sync. Connect a calendar first.', 'ok'));
+      } else if (action === 'feed-create') {
+        const out = await api('feedToken', {}, {});
+        document.getElementById('feedBox').innerHTML = feedBox(out);
+      } else if (action === 'copy-link') {
+        const input = document.getElementById(btn.dataset.target);
+        input.select();
+        if (navigator.clipboard) navigator.clipboard.writeText(input.value).catch(() => {});
+        status('Link selected. Copy it with Ctrl+C or Cmd+C if the button did not copy it.', 'ok');
+      } else if (action === 'tour-open') {
+        const p = state.properties.find((x) => x._id === btn.dataset.id);
+        state.tourId = btn.dataset.id;
+        document.getElementById('tourPanel').innerHTML = tourPanel(p);
+      } else if (action === 'tour-demo') {
+        document.getElementById('tourUrl').value = '/demo/panorama.html';
+      } else if (action === 'tour-save') {
+        const value = document.getElementById('tourUrl').value.trim();
+        await api('propertyUpdate', { id: state.tourId }, { virtualTourUrl: value });
+        route().then(() => {
+          const p = state.properties.find((x) => x._id === state.tourId);
+          if (p) document.getElementById('tourPanel').innerHTML = tourPanel(p);
+          status(value ? '3D view saved.' : '3D view removed.', 'ok');
+        });
+      } else if (action === 'portal-publish') {
+        const out = await api('portalPublish', { id: btn.dataset.id }, {});
+        const live = out.publish.status === 'published';
+        const text = live ? `Live on realestate.com.au${state.portalDemo ? ' (demo)' : ''}. Listing ${out.publish.externalId}.` : `realestate.com.au: ${out.publish.status}.`;
+        route().then(() => status(text, live ? 'ok' : 'error'));
       }
     } catch (err) {
       if (err.message !== 'Signed out') status(err.message, 'error');
@@ -382,6 +490,17 @@
   }
 
   async function onChange(event) {
+    const box = event.target.closest('[data-action="website-toggle"]');
+    if (box) {
+      try {
+        await api('propertyUpdate', { id: box.dataset.id }, { isPublic: box.checked });
+        status(box.checked ? 'Shown on the website.' : 'Hidden from the website.', 'ok');
+      } catch (err) {
+        box.checked = !box.checked;
+        if (err.message !== 'Signed out') status(err.message, 'error');
+      }
+      return;
+    }
     const sel = event.target.closest('[data-action="lead-status"]');
     if (!sel) return;
     try {

@@ -24,6 +24,11 @@ class PortalError extends Error {
  * @returns {Promise<{ externalId: string|null, status: number }>}
  */
 async function publishListing(property, { config, fetchImpl = fetch }) {
+  if (config && config.demo) {
+    // Demo: a local mock listing. The id and link point at this site, not at realestate.com.au.
+    const externalId = `DEMO-REA-${String(property._id).slice(-8).toUpperCase()}`;
+    return { externalId, status: 200, url: `/demo/realestate.html?id=${encodeURIComponent(externalId)}`, demo: true };
+  }
   if (!config || !config.enabled) {
     throw new PortalError('Portal publishing is not enabled. Set PORTAL_PUBLISH_ENABLED=true to turn it on.', 503);
   }
@@ -50,4 +55,16 @@ async function publishListing(property, { config, fetchImpl = fetch }) {
   return { externalId, status: res.status };
 }
 
-module.exports = { publishListing, PortalError };
+// What the staff screens show for realestate.com.au publishing. Makes no network call.
+function portalStatus(portalConfig) {
+  if (portalConfig.demo) {
+    return { enabled: true, demo: true, configured: true, ready: true, message: 'DEMO. Publishing creates a local mock listing. Nothing is sent to realestate.com.au.' };
+  }
+  const configured = Boolean(portalConfig.url && portalConfig.token);
+  let message = 'Off. Set PORTAL_PUBLISH_ENABLED=true to turn publishing on.';
+  if (portalConfig.enabled && !configured) message = 'Not configured. Set PORTAL_PUBLISH_URL and PORTAL_PUBLISH_TOKEN.';
+  if (portalConfig.enabled && configured) message = 'Ready. Publishing sends the listing to the configured partner endpoint.';
+  return { enabled: Boolean(portalConfig.enabled), configured, ready: Boolean(portalConfig.enabled && configured), message };
+}
+
+module.exports = { publishListing, PortalError, portalStatus };

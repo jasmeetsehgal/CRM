@@ -25,6 +25,14 @@
     inspections: { method: 'GET', path: '/api/inspections' },
     inspectionCreate: { method: 'POST', path: '/api/inspections' },
     dealCreate: { method: 'POST', path: '/api/deals' },
+    calendarConnections: { method: 'GET', path: '/api/calendar/connections' },
+    calendarConnect: { method: 'GET', path: '/api/calendar/connections/:provider/start' },
+    calendarDisconnect: { method: 'DELETE', path: '/api/calendar/connections/:provider' },
+    calendarSync: { method: 'POST', path: '/api/calendar/sync' },
+    feedToken: { method: 'POST', path: '/api/calendar/feed-token' },
+    portalStatus: { method: 'GET', path: '/api/properties/portal/status' },
+    propertyUpdate: { method: 'PATCH', path: '/api/properties/:id' },
+    portalPublish: { method: 'POST', path: '/api/properties/:id/publish' },
   };
 
   // Sidebar sections, in order. The first one is the default screen.

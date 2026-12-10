@@ -192,12 +192,14 @@ const propertySchema = new Schema(
     features: [String],
     images: [String],
     isPublic: { type: Boolean, default: true, index: true },
+    virtualTourUrl: { type: String, default: '' }, // 3D view: https tour link, or a /demo/ sample path
     listingAgent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
     managingAgent: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
     sharedWith: [{ type: Schema.Types.ObjectId, ref: 'Agent' }],
     portal: {
       status: { type: String, enum: ['unpublished', 'published', 'failed'], default: 'unpublished' },
       externalId: String,
+      url: String,
       lastAttemptAt: Date,
       publishedAt: Date,
       lastError: String,

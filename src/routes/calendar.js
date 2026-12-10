@@ -296,7 +296,7 @@ router.get('/connections', async (req, res, next) => {
         lastError: row ? row.lastError || null : null,
       };
     });
-    return res.json({ data, tokenKeyConfigured: Boolean(config.calendar.tokenKey) });
+    return res.json({ data, tokenKeyConfigured: Boolean(config.calendar.tokenKey), demo: Boolean(config.calendar.demoMode) });
   } catch (err) {
     return next(err);
   }

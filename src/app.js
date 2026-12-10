@@ -32,7 +32,7 @@ function limiter(max, windowMs, message) {
 }
 
 function createApp(options = {}) {
-  const limits = { api: 600, login: 10, public: 60, windowMs: 15 * 60e3, ...options.rateLimits };
+  const limits = { ...config.rateLimits, windowMs: 15 * 60e3, ...options.rateLimits };
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -45,6 +45,8 @@ function createApp(options = {}) {
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:'],
         connectSrc: ["'self'"],
+        // 3D tours are embedded in frames from their own https host.
+        frameSrc: ["'self'", 'https:'],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
       },

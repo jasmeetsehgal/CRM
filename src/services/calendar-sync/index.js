@@ -10,8 +10,11 @@
 const config = require('../../config');
 const { createGoogleAdapter } = require('./google');
 const { createOutlookAdapter } = require('./outlook');
+const { createDemoAdapter } = require('./demo');
 
+// In demo mode both providers are local sandboxes. The real adapters are never built, so no request can reach Google or Microsoft.
 function adapters(cfg = config.calendar) {
+  if (cfg.demoMode) return { google: createDemoAdapter('google'), outlook: createDemoAdapter('outlook') };
   return {
     google: createGoogleAdapter(cfg.google),
     outlook: createOutlookAdapter(cfg.outlook),

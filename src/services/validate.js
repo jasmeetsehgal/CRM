@@ -17,9 +17,20 @@ const ENQUIRY_INTENTS = ['buy', 'rent', 'sell', 'appraisal', 'general'];
 const BUYER_INTENTS = ['buy', 'rent'];
 const FINANCE_STATUSES = ['none', 'pre_approved', 'cash', 'subject_to_finance'];
 
+// A 3D view is a https link (Matterport or similar) or a sample under /demo/. Nothing else, so no script URLs.
+function isTourUrl(value) {
+  if (value === '' || value === null) return true;
+  if (typeof value !== 'string' || value.length > 500) return false;
+  if (value.startsWith('/demo/')) return !value.includes('..') && !/\s/.test(value);
+  return /^https:\/\/[^\s]+$/.test(value);
+}
+
 function validateProperty(body, { partial = false } = {}) {
   const errors = {};
   const need = (key) => !partial || body[key] !== undefined;
+  if (body.virtualTourUrl !== undefined && !isTourUrl(body.virtualTourUrl)) {
+    errors.virtualTourUrl = 'must be an https link, or a /demo/ sample path';
+  }
 
   if (need('address') && !isNonEmptyString(body.address)) errors.address = 'address is required';
   if (need('suburb') && !isNonEmptyString(body.suburb)) errors.suburb = 'suburb is required';
