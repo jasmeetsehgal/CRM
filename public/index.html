@@ -5,21 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sydney Property Listings</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1d2330; }
-    header { background: #12355b; color: #fff; padding: 1rem 1.5rem; }
+    /* Theme: yellow (#FFD60A) and light blue (#8FD3F4) with dark navy ink (#0E2A3A) for text.
+       Navy on yellow is about 13:1 and navy on white about 14:1, so text stays readable. */
+    :root { --yellow: #FFD60A; --yellow-hover: #FFC300; --sky: #8FD3F4; --sky-tint: #E8F7FD; --sky-border: #B9E4F7; --ink: #0E2A3A; --muted: #3F4F5C; --link: #0B5C84; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: var(--sky-tint); color: var(--ink); }
+    header { background: var(--yellow); color: var(--ink); padding: 1rem 1.5rem; border-bottom: 6px solid var(--sky); }
     main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1.5rem; grid-template-columns: 2fr 1fr; }
     .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-    input, select, textarea, button { font: inherit; padding: .5rem; border: 1px solid #c7ccd6; border-radius: 6px; }
-    button { background: #12355b; color: #fff; border: none; cursor: pointer; }
+    input, select, textarea, button { font: inherit; padding: .5rem; border: 1px solid #6FBFE6; border-radius: 6px; background: #fff; color: var(--ink); }
+    button { background: var(--yellow); color: var(--ink); border: 1px solid #E0B400; font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--yellow-hover); }
+    :focus-visible { outline: 3px solid #0B6BA8; outline-offset: 2px; }
+    h1, h2 { color: var(--ink); }
     .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-    .card { background: #fff; border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-    .price { font-weight: 700; color: #12355b; }
-    .meta { font-size: .9rem; color: #5b6475; }
-    form.enquiry { background: #fff; padding: 1rem; border-radius: 10px; display: grid; gap: .5rem; align-self: start; }
+    .card { background: #fff; border: 1px solid var(--sky-border); border-top: 5px solid var(--yellow); border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px rgba(14,42,58,.08); }
+    .price { font-weight: 700; color: var(--link); }
+    .meta { font-size: .9rem; color: var(--muted); }
+    form.enquiry { background: #fff; border: 1px solid var(--sky-border); border-top: 5px solid var(--sky); padding: 1rem; border-radius: 10px; display: grid; gap: .5rem; align-self: start; }
     .msg { font-size: .9rem; }
-    .alerts { grid-column: 1 / -1; background: #fff; border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .alerts { grid-column: 1 / -1; background: #fff; border: 1px solid var(--sky-border); border-left: 6px solid var(--yellow); border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px rgba(14,42,58,.08); }
     .alerts ul { margin: .25rem 0 .75rem; padding-left: 1.2rem; }
-    .alerts .overdue { color: #a11d1d; }
+    .alerts .overdue { color: #A11D1D; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
