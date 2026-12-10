@@ -16,11 +16,11 @@ test('API integration', { skip }, async (t) => {
   const config = require('../src/config');
   config.adminToken = ADMIN;
   const { createApp } = require('../src/app');
-  const { Agent, Property, Lead, Deal, Buyer } = require('../src/models');
+  const { Agent, Property, Lead, Deal, Buyer, Inspection } = require('../src/models');
 
   await mongoose.connect(URI, { dbName: 'crm_test' });
   await Promise.all([
-    Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({}), Buyer.deleteMany({}),
+    Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({}), Buyer.deleteMany({}), Inspection.deleteMany({}),
   ]);
   const server = createApp().listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -150,11 +150,64 @@ test('API integration', { skip }, async (t) => {
     assert.equal(res.body.data[0].score, 100);
   });
 
-  await t.X, async () => {
+  await t.test('a rental buyer is never matched to a sale listing', async () => {
     const rent = await call('POST', '/api/buyers', { key: listing.apiKey, body: { name: 'Renter', email: 'renter@example.com', intent: 'rent' } });
     assert.equal(rent.status, 201);
     const res = await call('GET', `/api/buyers/${rent.body._id}/matches`, { key: listing.apiKey });
     assert.equal(res.body.total, 0);
+  });
+
+  let openInspectionId;
+  await t.test('agent schedules open for inspection; end must follow start', async () => {
+    const past = new Date(Date.now() - 3 * 3600e3).toISOString();
+    const earlier = new Date(Date.now() - 2 * 3600e3).toISOString();
+    const bad = await call('POST', '/api/inspections', { key: listing.apiKey, body: { propertyId, startsAt: earlier, endsAt: past } });
+    assert.equal(bad.status, 400);
+    const forbiddenRes = await call('POST', '/api/inspections', { key: buyer.apiKey, body: { propertyId, startsAt: past, endsAt: earlier } });
+    assert.equal(forbiddenRes.status, 403);
+    const open = new Date(Date.now() - 3600e3).toISOString();
+    const close = new Date(Date.now() + 3600e3).toISOString();
+    const ok = await call('POST', '/api/inspections', { key: listing.apiKey, body: { propertyId, startsAt: open, endsAt: close } });
+    assert.equal(ok.status, 201);
+    openInspectionId = ok.body._id;
+  });
+
+  await t.test('QR code endpoint returns a check-in link and an SVG', async () => {
+    const res = await call('GET', `/api/properties/${propertyId}/qr`, { key: listing.apiKey });
+    assert.equal(res.status, 200);
+    assert.match(res.body.url, /checkin\.html\?listing=/);
+    assert.match(res.body.svg, /<svg/);
+    assert.equal((await call('GET', `/api/properties/${propertyId}/qr`, { key: stranger.apiKey })).status, 403);
+  });
+
+  await t.test('public check-in creates a buyer for the listing agent and logs attendance', async () => {
+    const res = await call('POST', `/api/public/properties/${propertyId}/checkin`, {
+      body: { name: 'Sam Visitor', email: 'Sam@Example.com', financeStatus: 'pre_approved' },
+    });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.inspectionId, openInspectionId);
+    const inspection = await Inspection.findById(openInspectionId).lean();
+    assert.equal(inspection.attendees.length, 1);
+    const b = await Buyer.findOne({ email: 'sam@example.com' }).lean();
+    assert.equal(String(b.owner), listing.id);
+    assert.equal(b.financeStatus, 'pre_approved');
+    assert.deepEqual(b.suburbs, ['Surry Hills']);
+  });
+
+  await t.test('repeat check-in reuses the buyer and records a second attendance', async () => {
+    const res = await call('POST', `/api/public/properties/${propertyId}/checkin`, { body: { name: 'Sam Visitor', email: 'sam@example.com' } });
+    assert.equal(res.status, 201);
+    assert.equal(await Buyer.countDocuments({ email: 'sam@example.com' }), 1);
+    assert.equal((await Inspection.findById(openInspectionId).lean()).attendees.length, 2);
+  });
+
+  await t.test('check-in is refused when no inspection is open', async () => {
+    const past = new Date(Date.now() - 5 * 3600e3).toISOString();
+    const later = new Date(Date.now() - 4 * 3600e3).toISOString();
+    await call('POST', '/api/inspections', { key: listing.apiKey, body: { propertyId, startsAt: past, endsAt: later } });
+    await Inspection.updateOne({ _id: openInspectionId }, { startsAt: new Date(Date.now() - 9 * 3600e3), endsAt: new Date(Date.now() - 8 * 3600e3) });
+    const res = await call('POST', `/api/public/properties/${propertyId}/checkin`, { body: { name: 'Late', email: 'late@example.com' } });
+    assert.equal(res.status, 409);
   });
 
   let leadId;

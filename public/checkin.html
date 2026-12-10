@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open for inspection check-in</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 420px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    label { display: block; margin-top: .75rem; font-weight: 600; }
+    input, select { width: 100%; padding: .5rem; margin-top: .25rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: .6rem 1rem; }
+    #msg { margin-top: 1rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Welcome to the inspection</h1>
+  <p>Please leave your details so the agent can follow up.</p>
+  <form id="checkin">
+    <label>Name <input name="name" required></label>
+    <label>Email <input name="email" type="email" required></label>
+    <label>Mobile <input name="phone" type="tel"></label>
+    <label>Finance status
+      <select name="financeStatus">
+        <option value="none">Not sure yet</option>
+        <option value="pre_approved">Pre-approved</option>
+        <option value="cash">Cash buyer</option>
+        <option value="subject_to_finance">Subject to finance</option>
+      </select>
+    </label>
+    <button type="submit">Check in</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <script>
+    const listing = new URLSearchParams(location.search).get('listing');
+    const form = document.getElementById('checkin');
+    const msg = document.getElementById('msg');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!listing) { msg.textContent = 'This check-in link is missing the listing.'; return; }
+      const body = Object.fromEntries(new FormData(form).entries());
+      if (!body.phone) delete body.phone;
+      const res = await fetch(`/api/public/properties/${encodeURIComponent(listing)}/checkin`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      msg.textContent = res.ok ? data.message : (data.error || 'Something went wrong. Please try again.');
+      if (res.ok) form.reset();
+    });
+  </script>
+</body>
+</html>

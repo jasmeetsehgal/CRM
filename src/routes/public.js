@@ -1,8 +1,9 @@
 'use strict';
 
 const express = require('express');
-const { Lead, Property } = require('../models');
-const { validateEnquiry, assertValid } = require('../services/validate');
+const { Buyer, Inspection, Lead, Property } = require('../models');
+const { validateEnquiry, validateCheckin, assertValid } = require('../services/validate');
+const { findOpenInspection, buyerDefaultsForListing } = require('../services/inspection');
 const { parsePaging, isObjectId, notFound, propertyFilter } = require('./helpers');
 
 const router = express.Router();
@@ -61,6 +62,39 @@ router.post('/enquiries', async (req, res, next) => {
       assignedAgent: property ? property.listingAgent : undefined,
     });
     return res.status(201).json({ id: lead.id, status: lead.status, message: 'Thanks, an agent will contact you shortly.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Open for inspection check-in, opened from the QR code on the listing. Creates or updates a buyer for the listing agent.
+router.post('/properties/:id/checkin', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
+    const body = req.body || {};
+    assertValid(validateCheckin(body));
+
+    const property = await Property.findOne({ _id: req.params.id, isPublic: true, status: { $in: PUBLIC_STATUSES } });
+    if (!property) return notFound(res, 'Property not found');
+
+    const inspections = await Inspection.find({ property: property._id }).lean();
+    const open = findOpenInspection(inspections, new Date());
+    if (!open) return res.status(409).json({ error: 'No inspection is open for this listing right now' });
+
+    const email = body.email.toLowerCase().trim();
+    let buyer = await Buyer.findOne({ owner: property.listingAgent, email });
+    if (!buyer) {
+      buyer = new Buyer({ name: body.name.trim(), email, phone: body.phone, owner: property.listingAgent,
+        ...buyerDefaultsForListing(property) });
+    }
+    if (body.financeStatus) buyer.financeStatus = body.financeStatus;
+    if (body.phone) buyer.phone = body.phone;
+    await buyer.save();
+
+    await Inspection.updateOne({ _id: open._id }, {
+      $push: { attendees: { name: body.name.trim(), email, phone: body.phone, financeStatus: body.financeStatus || 'none', buyer: buyer._id } },
+    });
+    return res.status(201).json({ message: 'Thanks for coming. The agent will be in touch.', inspectionId: String(open._id) });
   } catch (err) {
     return next(err);
   }

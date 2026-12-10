@@ -4,6 +4,8 @@ module.exports = {
   port: Number(process.env.PORT) || 3000,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/crm',
   adminToken: process.env.ADMIN_TOKEN || '',
+  // Base URL used when printing QR codes for open-for-inspection check-in.
+  publicBaseUrl: process.env.PUBLIC_BASE_URL || 'http://localhost:3000',
   // Default commission rates (fraction of the sale price or annual rent).
   defaultSaleCommissionRate: 0.025,
   defaultLeaseCommissionRate: 0.0833,

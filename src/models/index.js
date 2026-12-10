@@ -27,6 +27,27 @@ const buyerSchema = new Schema(
   { timestamps: true }
 );
 
+const inspectionSchema = new Schema(
+  {
+    property: { type: Schema.Types.ObjectId, ref: 'Property', required: true, index: true },
+    host: { type: Schema.Types.ObjectId, ref: 'Agent', required: true },
+    startsAt: { type: Date, required: true, index: true },
+    endsAt: { type: Date, required: true },
+    attendees: [
+      {
+        name: { type: String, required: true },
+        email: { type: String, required: true, lowercase: true },
+        phone: String,
+        financeStatus: { type: String, enum: FINANCE_STATUSES, default: 'none' },
+        buyer: { type: Schema.Types.ObjectId, ref: 'Buyer' },
+        at: { type: Date, default: Date.now },
+        _id: false,
+      },
+    ],
+  },
+  { timestamps: true }
+);
+
 const agentSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -115,5 +136,6 @@ const Property = mongoose.model('Property', propertySchema);
 const Lead = mongoose.model('Lead', leadSchema);
 const Deal = mongoose.model('Deal', dealSchema);
 const Buyer = mongoose.model('Buyer', buyerSchema);
+const Inspection = mongoose.model('Inspection', inspectionSchema);
 
-module.exports = { Agent, Property, Lead, Deal, Buyer };
+module.exports = { Agent, Property, Lead, Deal, Buyer, Inspection };

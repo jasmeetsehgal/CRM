@@ -7,6 +7,7 @@ A CRM for real estate agents in Sydney. It covers:
 - **Sharing:** the listing agent can share a property with other agents. Shared agents can read it and see its leads. The listing agent can also appoint a managing agent, who can edit it.
 - **Commissions:** when a sale or lease is recorded, the agency commission is split between the listing, selling and managing agents. Missing roles are redistributed. Each agent can see their own commission summary.
 - **Buyers and matching:** agents record buyer or renter requirements (budget, suburbs, bedrooms, property type, finance status). A 0-100 match score ranks properties for a buyer and buyers for a property. See the matching rules below.
+- **Open for inspection:** schedule inspections per listing. Print the QR code from `/api/properties/:id/qr`. Visitors check in on `public/checkin.html`, and each one becomes or updates a buyer for the listing agent in the attendee register. Sending the brochure by email or WhatsApp is not built yet.
 - **Seed data:** 100 illustrative Sydney properties across 30 suburbs, 8 sample buyers, and four sample agents.
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
@@ -73,6 +74,11 @@ All agent endpoints need `Authorization: Bearer <apiKey>`. Admin endpoints need 
 | POST | `/api/buyers` | agent | Record a buyer. Body: `name`, `email`, `intent` (`buy` or `rent`), optional `phone`, `minPrice`, `maxPrice`, `minBedrooms`, `suburbs`, `propertyTypes`, `financeStatus`, `notes`. |
 | GET | `/api/buyers/:id` | owner or assigned agent | Buyer detail. |
 | PATCH | `/api/buyers/:id` | owner | Edit. Send `assignedAgentId` to hand the buyer to another agent (`null` to clear). |
+| GET | `/api/properties/:id/qr` | agent with access | SVG QR code and URL for the listing's check-in page. Uses `PUBLIC_BASE_URL`. |
+| POST | `/api/inspections` | listing or managing agent | Schedule an open for inspection. Body: `propertyId`, `startsAt`, `endsAt`. |
+| GET | `/api/inspections` | agent | Inspections on listings you can access. Filter with `propertyId`. |
+| GET | `/api/inspections/:id` | agent with access | Inspection with its attendee register. |
+| POST | `/api/public/properties/:id/checkin` | anyone (from QR code) | Check in at an open inspection. Creates or updates a buyer for the listing agent. Returns 409 when no inspection is open. |
 | GET | `/api/buyers/:id/matches` | owner or assigned agent | Properties from listings you can access that suit this buyer, best first. Query: `minScore`. |
 
 ### Example

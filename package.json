@@ -10,7 +10,7 @@
     "start": "node src/server.js",
     "seed": "node scripts/seed.js",
     "test": "node --test test/",
-    "test:unit": "node --test test/commission.test.js test/access.test.js"
+    "test:unit": "node --test test/commission.test.js test/access.test.js test/match.test.js test/inspection.test.js"
   },
   "repository": {
     "type": "git",
@@ -22,7 +22,8 @@
   "homepage": "https://github.com/jasmeetsehgal/crm#readme",
   "dependencies": {
     "express": "^4.22.3",
-    "mongoose": "^8.24.13"
+    "mongoose": "^8.24.13",
+    "qrcode": "^1.5.4"
   },
   "private": true,
   "engines": {

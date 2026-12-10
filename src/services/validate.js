@@ -88,6 +88,30 @@ function validateBuyer(body, { partial = false } = {}) {
   return errors;
 }
 
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
+function validateInspection(body) {
+  const errors = {};
+  if (!OBJECT_ID.test(String(body.propertyId || ''))) errors.propertyId = 'propertyId must be a property id';
+  const start = new Date(body.startsAt);
+  const end = new Date(body.endsAt);
+  if (Number.isNaN(start.getTime())) errors.startsAt = 'startsAt must be a date';
+  if (Number.isNaN(end.getTime())) errors.endsAt = 'endsAt must be a date';
+  if (!errors.startsAt && !errors.endsAt && end <= start) errors.endsAt = 'endsAt must be after startsAt';
+  return errors;
+}
+
+function validateCheckin(body) {
+  const errors = {};
+  if (!isNonEmptyString(body.name)) errors.name = 'name is required';
+  if (!isNonEmptyString(body.email) || !EMAIL.test(body.email)) errors.email = 'a valid email is required';
+  if (body.phone !== undefined && !/^[+\d\s()-]{6,20}$/.test(String(body.phone))) errors.phone = 'invalid phone number';
+  if (body.financeStatus !== undefined && !FINANCE_STATUSES.includes(body.financeStatus)) {
+    errors.financeStatus = `must be one of ${FINANCE_STATUSES.join(', ')}`;
+  }
+  return errors;
+}
+
 function assertValid(errors) {
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 }
@@ -97,6 +121,8 @@ module.exports = {
   validateProperty,
   validateEnquiry,
   validateBuyer,
+  validateInspection,
+  validateCheckin,
   assertValid,
   BUYER_INTENTS,
   FINANCE_STATUSES,

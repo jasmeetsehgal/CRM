@@ -6,6 +6,8 @@ const { requireAgent } = require('../middleware/auth');
 const { validateProperty, assertValid } = require('../services/validate');
 const { canAccess, canEdit, isListingAgent } = require('../services/access');
 const { matchBuyersForProperty, MIN_SCORE_DEFAULT } = require('../services/match');
+const { checkinUrl, qrSvg } = require('../services/qr');
+const config = require('../config');
 const { parsePaging, isObjectId, notFound, forbidden, propertyFilter } = require('./helpers');
 
 const router = express.Router();
@@ -158,6 +160,21 @@ router.get('/:id/matches', async (req, res, next) => {
       total: matches.length,
       data: matches.map((m) => ({ score: m.score, reasons: m.reasons, buyer: m.buyer })),
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Printable QR code that opens the check-in page for this listing.
+router.get('/:id/qr', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
+    const property = await Property.findById(req.params.id).lean();
+    if (!property) return notFound(res, 'Property not found');
+    if (!canAccess(property, req.agent._id)) return forbidden(res);
+    const url = checkinUrl(config.publicBaseUrl, String(property._id));
+    const svg = await qrSvg(url);
+    return res.json({ propertyId: String(property._id), url, svg });
   } catch (err) {
     return next(err);
   }
