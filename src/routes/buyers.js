@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordAudit } = require('../services/audit');
 const express = require('express');
 const { Agent, Buyer, Property } = require('../models');
 const { requireAgent } = require('../middleware/auth');
@@ -40,6 +41,7 @@ router.post('/', async (req, res, next) => {
     const data = {};
     for (const key of BUYER_FIELDS) if (body[key] !== undefined) data[key] = body[key];
     const buyer = await Buyer.create({ ...data, owner: req.agent._id });
+    await recordAudit({ actorId: req.agent._id, action: 'buyer.create', entityType: 'Buyer', entityId: buyer._id });
     return res.status(201).json(buyer);
   } catch (err) {
     return next(err);
@@ -82,6 +84,7 @@ router.patch('/:id', async (req, res, next) => {
       }
     }
     await buyer.save();
+    await recordAudit({ actorId: req.agent._id, action: 'buyer.update', entityType: 'Buyer', entityId: buyer._id, detail: { fields: Object.keys(body) } });
     return res.json(buyer);
   } catch (err) {
     return next(err);

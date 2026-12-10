@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordAudit } = require('../services/audit');
 const express = require('express');
 const { Agent, Deal, Property } = require('../models');
 const { requireAgent } = require('../middleware/auth');
@@ -56,6 +57,7 @@ router.post('/', async (req, res, next) => {
       property.status = type === 'sale' ? 'sold' : 'leased';
       await property.save();
     }
+    await recordAudit({ actorId: req.agent._id, action: 'deal.create', entityType: 'Deal', entityId: deal._id, detail: { price: deal.price, commissionTotal: deal.commissionTotal } });
     return res.status(201).json(deal);
   } catch (err) {
     return next(err);

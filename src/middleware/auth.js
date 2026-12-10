@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
-const { Agent } = require('../models');
+const { Agent, Session } = require('../models');
 
 function safeEqual(a, b) {
   const ba = Buffer.from(String(a));
@@ -25,13 +25,27 @@ async function requireAgent(req, res, next) {
     const header = req.get('authorization') || '';
     const match = /^Bearer\s+(\S+)$/i.exec(header);
     if (!match) return res.status(401).json({ error: 'Missing bearer token' });
-    const agent = await Agent.findOne({ apiKeyHash: Agent.hashKey(match[1]) });
-    if (!agent) return res.status(401).json({ error: 'Invalid API key' });
+    const token = match[1];
+    const session = await Session.findOne({ tokenHash: Agent.hashKey(token), expiresAt: { $gt: new Date() } }).lean();
+    const agent = session
+      ? await Agent.findById(session.agent)
+      : await Agent.findOne({ apiKeyHash: Agent.hashKey(token) });
+    if (!agent) return res.status(401).json({ error: 'Invalid API key or session' });
+    if (agent.role === 'viewer' && !['GET', 'HEAD'].includes(req.method)) {
+      return res.status(403).json({ error: 'Viewers have read-only access' });
+    }
     req.agent = agent;
+    req.sessionToken = session ? token : null;
     return next();
   } catch (err) {
     return next(err);
   }
 }
 
-module.exports = { requireAdmin, requireAgent, safeEqual };
+/** Requires the agent to have the principal role (agency owner). Use after requireAgent. */
+function requirePrincipal(req, res, next) {
+  if (!req.agent || req.agent.role !== 'principal') return res.status(403).json({ error: 'Principal access required' });
+  return next();
+}
+
+module.exports = { requireAdmin, requireAgent, requirePrincipal, safeEqual };

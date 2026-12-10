@@ -16,12 +16,13 @@ test('API integration', { skip }, async (t) => {
   const config = require('../src/config');
   config.adminToken = ADMIN;
   const { createApp } = require('../src/app');
-  const { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor } = require('../src/models');
+  const { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog } = require('../src/models');
 
   await mongoose.connect(URI, { dbName: 'crm_test' });
   await Promise.all([
     Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({}), Buyer.deleteMany({}), Inspection.deleteMany({}),
     ScoringRule.deleteMany({}), AssignmentRule.deleteMany({}), AssignmentCursor.deleteMany({}),
+    Session.deleteMany({}), AuditLog.deleteMany({}),
   ]);
   const server = createApp().listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -307,6 +308,50 @@ test('API integration', { skip }, async (t) => {
     const res = await call('POST', '/api/automation/assignment-rules', { admin: true, body: { name: '', strategy: 'fixed', priority: 1 } });
     assert.equal(res.status, 400);
     assert.ok(res.body.details.fixedAgentId);
+  });
+
+  let sessionToken;
+  await t.test('admin sets a password, then the agent can sign in and gets a working session', async () => {
+    const set = await call('PATCH', `/api/auth/users/${buyer.id}`, { admin: true, body: { password: 'buyer-pass-1' } });
+    assert.equal(set.status, 200);
+    const bad = await call('POST', '/api/auth/login', { body: { email: 'buyer@example.com', password: 'nope-nope' } });
+    assert.equal(bad.status, 401);
+    const ok = await call('POST', '/api/auth/login', { body: { email: 'buyer@example.com', password: 'buyer-pass-1' } });
+    assert.equal(ok.status, 200);
+    sessionToken = ok.body.token;
+    const me = await call('GET', '/api/agents/me', { key: sessionToken });
+    assert.equal(me.body.name, 'buyer');
+  });
+
+  await t.test('logout ends the session but not the API key', async () => {
+    assert.equal((await call('POST', '/api/auth/logout', { key: sessionToken })).status, 204);
+    assert.equal((await call('GET', '/api/agents/me', { key: sessionToken })).status, 401);
+    assert.equal((await call('GET', '/api/agents/me', { key: buyer.apiKey })).status, 200);
+  });
+
+  await t.test('viewer role can read but not write', async () => {
+    assert.equal((await call('PATCH', `/api/auth/users/${stranger.id}`, { admin: true, body: { role: 'viewer' } })).status, 200);
+    assert.equal((await call('GET', '/api/properties', { key: stranger.apiKey })).status, 200);
+    const write = await call('POST', '/api/buyers', { key: stranger.apiKey, body: { name: 'W', email: 'w@example.com', intent: 'buy' } });
+    assert.equal(write.status, 403);
+    await call('PATCH', `/api/auth/users/${stranger.id}`, { admin: true, body: { role: 'agent' } });
+  });
+
+  await t.test('admin user update rejects an unknown role and a short password', async () => {
+    const res = await call('PATCH', `/api/auth/users/${buyer.id}`, { admin: true, body: { role: 'god', password: 'x' } });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.details.role && res.body.details.password);
+  });
+
+  await t.test('audit log records writes and is visible only to principals', async () => {
+    assert.equal((await call('GET', '/api/audit-logs', { key: listing.apiKey })).status, 403);
+    await call('PATCH', `/api/auth/users/${manager.id}`, { admin: true, body: { role: 'principal' } });
+    const logins = await call('GET', '/api/audit-logs?action=login.failed', { key: manager.apiKey });
+    assert.equal(logins.status, 200);
+    assert.ok(logins.body.total >= 1);
+    const created = await call('GET', `/api/audit-logs?entityType=Property&action=property.create`, { key: manager.apiKey });
+    assert.ok(created.body.total >= 1);
+    assert.equal(String(created.body.data[0].actor), listing.id);
   });
 
   server.close();

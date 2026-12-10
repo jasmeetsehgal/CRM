@@ -76,6 +76,28 @@ const assignmentRuleSchema = new Schema(
 // Round robin position per assignment rule. _id is the rule id.
 const assignmentCursorSchema = new Schema({ _id: String, index: { type: Number, default: 0 } }, { versionKey: false });
 
+const sessionSchema = new Schema(
+  {
+    tokenHash: { type: String, required: true, unique: true },
+    agent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+const auditLogSchema = new Schema(
+  {
+    actor: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
+    action: { type: String, required: true, index: true },
+    entityType: String,
+    entityId: { type: String, index: true },
+    detail: Schema.Types.Mixed,
+    at: { type: Date, default: Date.now, index: true },
+  },
+  { versionKey: false }
+);
+
 const agentSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -83,6 +105,8 @@ const agentSchema = new Schema(
     phone: { type: String, trim: true },
     agency: { type: String, trim: true },
     apiKeyHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ['principal', 'agent', 'viewer'], default: 'agent' },
+    passwordHash: { type: String, select: false },
   },
   { timestamps: true }
 );
@@ -169,7 +193,11 @@ const Deal = mongoose.model('Deal', dealSchema);
 const Buyer = mongoose.model('Buyer', buyerSchema);
 const Inspection = mongoose.model('Inspection', inspectionSchema);
 const ScoringRule = mongoose.model('ScoringRule', scoringRuleSchema);
+const Session = mongoose.model('Session', sessionSchema);
+const AuditLog = mongoose.model('AuditLog', auditLogSchema);
 const AssignmentRule = mongoose.model('AssignmentRule', assignmentRuleSchema);
 const AssignmentCursor = mongoose.model('AssignmentCursor', assignmentCursorSchema);
 
-module.exports = { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor };
+module.exports = {
+  Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog,
+};

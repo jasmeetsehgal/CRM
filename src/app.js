@@ -10,6 +10,8 @@ const leadRoutes = require('./routes/leads');
 const buyerRoutes = require('./routes/buyers');
 const inspectionRoutes = require('./routes/inspections');
 const automationRoutes = require('./routes/automation');
+const authRoutes = require('./routes/auth');
+const auditRoutes = require('./routes/audit');
 const publicRoutes = require('./routes/public');
 const { ValidationError } = require('./services/validate');
 
@@ -32,6 +34,8 @@ function createApp() {
   app.use('/api/buyers', buyerRoutes);
   app.use('/api/inspections', inspectionRoutes);
   app.use('/api/automation', automationRoutes);
+  app.use('/api/auth', authRoutes);
+  app.use('/api/audit-logs', auditRoutes);
 
   app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 

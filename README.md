@@ -9,6 +9,7 @@ A CRM for real estate agents in Sydney. It covers:
 - **Buyers and matching:** agents record buyer or renter requirements (budget, suburbs, bedrooms, property type, finance status). A 0-100 match score ranks properties for a buyer and buyers for a property. See the matching rules below.
 - **Open for inspection:** schedule inspections per listing. Print the QR code from `/api/properties/:id/qr`. Visitors check in on `public/checkin.html`, and each one becomes or updates a buyer for the listing agent in the attendee register. Sending the brochure by email or WhatsApp is not built yet.
 - **Lead scoring and assignment:** every website enquiry gets a 0-100 score and a band (hot 70+, warm 40+, cold below). The default rules cover phone number, listing enquiry, intent, wording in the message and listing price. Assignment rules run in priority order: fixed, round robin, or least loaded (fewest open leads). With no rule, the listing agent gets the lead. Admins manage rules under `/api/automation` with `X-Admin-Token`.
+- **Sign-in, roles and audit:** agents can sign in with a password and get a 7-day session token. API keys still work. Three roles: `principal` (can read the audit log), `agent` (default, full access to their own listings), and `viewer` (read only). Writes by agents are recorded in an audit log.
 - **Seed data:** 100 illustrative Sydney properties across 30 suburbs, 8 sample buyers, and four sample agents.
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
@@ -85,6 +86,10 @@ All agent endpoints need `Authorization: Bearer <apiKey>`. Admin endpoints need 
 | GET, POST | `/api/automation/assignment-rules` | admin | List or add assignment rules. Body: `name`, `strategy` (`fixed`, `round_robin`, `least_loaded`), `pool` or `fixedAgentId`, `priority`, optional `minScore`. |
 | DELETE | `/api/automation/assignment-rules/:id` | admin | Remove an assignment rule. |
 | POST | `/api/automation/recalculate-scores` | admin | Re-score all leads with the current rules. |
+| POST | `/api/auth/login` | anyone | Body `email`, `password`. Returns a session `token` for `Authorization: Bearer`. Failed attempts are logged. |
+| POST | `/api/auth/logout` | agent | Ends the session behind the token. |
+| PATCH | `/api/auth/users/:id` | admin | Set `role` (`principal`, `agent`, `viewer`) and/or `password` (8+ characters). |
+| GET | `/api/audit-logs` | principal | Audit trail, newest first. Filter with `entityType`, `entityId`, `actor`, `action`. |
 | GET | `/api/buyers/:id/matches` | owner or assigned agent | Properties from listings you can access that suit this buyer, best first. Query: `minScore`. |
 
 ### Example
@@ -144,4 +149,4 @@ The 100 properties are generated from real Sydney suburbs, postcodes and approxi
 - Agent API keys are random 32-byte values. Only their SHA-256 hash is stored.
 - The admin token is compared in constant time. Change `ADMIN_TOKEN` before exposing the app outside your machine.
 - The public API returns only listings that are public and active or under offer. Agent details are hidden from it.
-- This is a starter system. It has no HTTPS, rate limiting, password reset or audit log yet. Add those before production use.
+- This is a starter system. It has no HTTPS, login rate limiting or password reset yet. Passwords are hashed with scrypt. Add those before production use.

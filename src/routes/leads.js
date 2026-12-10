@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordAudit } = require('../services/audit');
 const express = require('express');
 const { Agent, Lead, Property } = require('../models');
 const { requireAgent } = require('../middleware/auth');
@@ -55,6 +56,7 @@ router.patch('/:id', async (req, res, next) => {
     if (body.status) lead.status = body.status;
     if (body.note) lead.notes.push({ body: String(body.note), agent: req.agent._id });
     await lead.save();
+    await recordAudit({ actorId: req.agent._id, action: 'lead.update', entityType: 'Lead', entityId: lead._id, detail: { status: body.status, assignedAgentId: body.assignedAgentId } });
     return res.json(lead);
   } catch (err) {
     return next(err);

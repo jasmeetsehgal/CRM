@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordAudit } = require('../services/audit');
 const express = require('express');
 const { Agent, Buyer, Property } = require('../models');
 const { requireAgent } = require('../middleware/auth');
@@ -62,6 +63,7 @@ router.post('/', async (req, res, next) => {
     });
     applyCoordinates(body, doc);
     await doc.save();
+    await recordAudit({ actorId: req.agent._id, action: 'property.create', entityType: 'Property', entityId: doc._id });
     return res.status(201).json(doc);
   } catch (err) {
     return next(err);
@@ -111,6 +113,7 @@ router.patch('/:id', async (req, res, next) => {
     }
 
     await property.save();
+    await recordAudit({ actorId: req.agent._id, action: 'property.update', entityType: 'Property', entityId: property._id, detail: { fields: Object.keys(body) } });
     return res.json(property);
   } catch (err) {
     return next(err);
@@ -136,6 +139,7 @@ router.post('/:id/share', async (req, res, next) => {
     ids.forEach((id) => existing.add(String(id)));
     property.sharedWith = [...existing].filter((id) => id !== String(property.listingAgent));
     await property.save();
+    await recordAudit({ actorId: req.agent._id, action: 'property.share', entityType: 'Property', entityId: property._id, detail: { agentIds: ids } });
     return res.json({ id: property.id, sharedWith: property.sharedWith });
   } catch (err) {
     return next(err);

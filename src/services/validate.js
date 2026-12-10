@@ -145,6 +145,25 @@ function validateAssignmentRule(body) {
   return errors;
 }
 
+const ROLES = ['principal', 'agent', 'viewer'];
+
+function validateLogin(body) {
+  const errors = {};
+  if (!isNonEmptyString(body.email) || !EMAIL.test(body.email)) errors.email = 'a valid email is required';
+  if (!isNonEmptyString(body.password)) errors.password = 'password is required';
+  return errors;
+}
+
+function validateUserUpdate(body) {
+  const errors = {};
+  if (body.role !== undefined && !ROLES.includes(body.role)) errors.role = `must be one of ${ROLES.join(', ')}`;
+  if (body.password !== undefined && !(typeof body.password === 'string' && body.password.length >= 8)) {
+    errors.password = 'password must be at least 8 characters';
+  }
+  if (body.role === undefined && body.password === undefined) errors.body = 'send role and/or password';
+  return errors;
+}
+
 function assertValid(errors) {
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 }
@@ -158,6 +177,9 @@ module.exports = {
   validateCheckin,
   validateScoringRule,
   validateAssignmentRule,
+  validateLogin,
+  validateUserUpdate,
+  ROLES,
   assertValid,
   BUYER_INTENTS,
   FINANCE_STATUSES,
