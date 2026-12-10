@@ -116,6 +116,44 @@ const matchAlertSchema = new Schema(
 );
 matchAlertSchema.index({ buyer: 1, property: 1 }, { unique: true });
 
+// Appointments and follow-ups. A follow-up uses startsAt as its due time, with a 30 minute block.
+const calendarEventSchema = new Schema(
+  {
+    kind: { type: String, enum: ['appointment', 'follow_up'], required: true, index: true },
+    title: { type: String, required: true, trim: true },
+    startsAt: { type: Date, required: true, index: true },
+    endsAt: { type: Date, required: true },
+    status: { type: String, enum: ['scheduled', 'done', 'cancelled'], default: 'scheduled', index: true },
+    agent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
+    lead: { type: Schema.Types.ObjectId, ref: 'Lead', index: true },
+    property: { type: Schema.Types.ObjectId, ref: 'Property', index: true },
+    location: { type: String, default: '' },
+    notes: { type: String, default: '' },
+    // Stable iCal UID, also used to avoid duplicating imported events.
+    uid: { type: String, required: true, unique: true },
+    importUid: { type: String, index: true, sparse: true },
+    // Ids of this event on each connected provider, set after a successful sync.
+    remoteIds: { google: String, outlook: String },
+  },
+  { timestamps: true }
+);
+calendarEventSchema.index({ agent: 1, importUid: 1 }, { unique: true, sparse: true });
+
+// One row per agent and provider. Tokens are encrypted with CALENDAR_TOKEN_KEY.
+const calendarConnectionSchema = new Schema(
+  {
+    agent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
+    provider: { type: String, enum: ['google', 'outlook'], required: true },
+    accessTokenEnc: { type: String, select: false },
+    refreshTokenEnc: { type: String, select: false },
+    expiresAt: Date,
+    lastSyncedAt: Date,
+    lastError: String,
+  },
+  { timestamps: true }
+);
+calendarConnectionSchema.index({ agent: 1, provider: 1 }, { unique: true });
+
 const agentSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -123,6 +161,8 @@ const agentSchema = new Schema(
     phone: { type: String, trim: true },
     agency: { type: String, trim: true },
     apiKeyHash: { type: String, required: true, select: false },
+    // Hash of the personal ICS feed token. Shown once when generated.
+    calendarFeedHash: { type: String, select: false, index: true, sparse: true },
     role: { type: String, enum: ['principal', 'agent', 'viewer'], default: 'agent' },
     passwordHash: { type: String, select: false },
   },
@@ -211,6 +251,8 @@ const dealSchema = new Schema(
 
 agentSchema.statics.hashKey = (key) => crypto.createHash('sha256').update(key).digest('hex');
 
+const CalendarEvent = mongoose.model('CalendarEvent', calendarEventSchema);
+const CalendarConnection = mongoose.model('CalendarConnection', calendarConnectionSchema);
 const Agent = mongoose.model('Agent', agentSchema);
 const Property = mongoose.model('Property', propertySchema);
 const Lead = mongoose.model('Lead', leadSchema);
@@ -226,4 +268,5 @@ const AssignmentCursor = mongoose.model('AssignmentCursor', assignmentCursorSche
 
 module.exports = {
   Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog, MatchAlert,
+  CalendarEvent, CalendarConnection,
 };

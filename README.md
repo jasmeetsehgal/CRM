@@ -12,6 +12,7 @@ A CRM for real estate agents in Sydney. It covers:
 - **Sign-in, roles and audit:** agents can sign in with a password and get a 7-day session token. API keys still work. Three roles: `principal` (can read the audit log), `agent` (default, full access to their own listings), and `viewer` (read only). Writes by agents are recorded in an audit log.
 - **Match alerts and portal feed:** `POST /api/properties/:id/match-alerts` queues an email for each buyer who suits a listing (one per buyer and listing). Alerts stay `queued`. Sending needs SMTP or WhatsApp credentials, which are not configured. `GET /api/feeds/reaxml?token=FEED_TOKEN` gives a REAXML-style XML feed of live listings. The layout is a draft and has not been checked against the portal spec or a portal validator. The inbound portal enquiry parser is not built, because it needs portal mailbox access.
 - **Portal publishing (realestate.com.au):** `POST /api/properties/:id/publish` sends a live listing as REAXML to a partner endpoint set in config. It is off by default. Turn it on with `PORTAL_PUBLISH_ENABLED=true`, `PORTAL_PUBLISH_URL` (use `{id}` for the listing id), and `PORTAL_PUBLISH_TOKEN`. The endpoint, method and token must come from the partner integration, because realestate.com.au does not offer a public self-serve publishing API. The adapter is tested against a local mock only.
+- **Calendar:** agents record appointments (with a lead, property and location) and follow-ups (a due time, with a 30 minute block). `GET /api/calendar/alerts` lists upcoming appointments, follow-ups due in the next 48 hours, and overdue follow-ups. The home page shows these once an agent's key is entered in that browser. Each agent gets a personal ICS feed that iCloud Calendar can subscribe to (`webcal://`), and can import `.ics` files. Google Calendar and Outlook (Microsoft Graph) sync is one way, CRM to provider, and is off until its credentials are set (see Calendar sync below).
 - **Seed data:** 100 illustrative Sydney properties across 30 suburbs, 8 sample buyers, and four sample agents.
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
@@ -45,7 +46,7 @@ MONGODB_URI=mongodb://127.0.0.1:27017/crm npm run seed
 ## Run the tests
 
 ```bash
-npm run test:unit                  # commission maths, access rules, validation, buyer matching. No database needed.
+npm run test:unit                  # commission maths, access rules, validation, buyer matching, calendar and sync adapters (mocked HTTP). No database needed.
 docker compose --profile test run --rm test   # everything, including API tests against a real MongoDB
 ```
 
@@ -96,6 +97,19 @@ All agent endpoints need `Authorization: Bearer <apiKey>`. Admin endpoints need 
 | GET | `/api/feeds/reaxml` | token (`?token=FEED_TOKEN`) | REAXML-style XML of live public listings. Returns 503 when `FEED_TOKEN` is not set. |
 | POST | `/api/properties/:id/publish` | listing or managing agent | Publish a live listing to the configured portal endpoint. Returns 503 when publishing is off, 409 for listings that are not live, and 502 when the portal rejects it. |
 | GET | `/api/properties/:id/publish-status` | agent with access | Publish status: `unpublished`, `published` or `failed`, with `externalId`, `publishedAt` and `lastError`. |
+| POST | `/api/calendar/events` | agent | Create an appointment (`kind: appointment`, `startsAt`, `endsAt`) or follow-up (`kind: follow_up`, `dueAt`). Optional `leadId`, `propertyId`, `location`, `notes`. |
+| GET | `/api/calendar/events` | agent | Your events between `from` and `to` (ISO dates). Optional `kind`. Defaults to 7 days back and 60 days ahead. |
+| GET, PATCH | `/api/calendar/events/:id` | owner | Read or edit an event. Set `status` to `done` to close it. |
+| POST | `/api/calendar/events/:id/cancel` | owner | Cancel an event. It is removed from providers on the next sync. |
+| GET | `/api/calendar/alerts` | agent | Dashboard alerts. Query: `hours` (default 48). |
+| POST | `/api/calendar/feed-token` | agent | Create or rotate the personal ICS feed URL. Shown once. |
+| GET | `/api/calendar/feed.ics?token=` | token | Personal ICS feed for iCloud, Google or Outlook subscription. |
+| POST | `/api/calendar/import` | agent | Import an `.ics` file (`Content-Type: text/calendar`). Each UID is imported once. |
+| GET | `/api/calendar/connections` | agent | Which providers are enabled and connected for you. |
+| GET | `/api/calendar/connections/:provider/start` | agent | Returns the provider consent URL (`google` or `outlook`). |
+| GET | `/api/calendar/connections/:provider/callback` | OAuth redirect | Stores the encrypted tokens. Checks the signed `state`. |
+| DELETE | `/api/calendar/connections/:provider` | agent | Disconnect. Events already on the provider are not deleted there. |
+| POST | `/api/calendar/sync` | agent | Push your events to each connected provider. Returns counts and per-event errors. |
 | GET | `/api/buyers/:id/matches` | owner or assigned agent | Properties from listings you can access that suit this buyer, best first. Query: `minScore`. |
 
 ### Example
@@ -109,6 +123,24 @@ curl -s -X POST localhost:3000/api/agents -H 'X-Admin-Token: dev-admin-token' \
 curl -s -X POST localhost:3000/api/deals -H "Authorization: Bearer $KEY" \
   -H 'Content-Type: application/json' -d '{"propertyId":"<id>","price":1000000,"sellingAgentId":"<agentId>"}'
 ```
+
+## Calendar sync
+
+Off by default. Nothing is sent to Google or Microsoft until both the flag and the credentials are set.
+
+| Variable | Needed for | Notes |
+| --- | --- | --- |
+| `CALENDAR_TOKEN_KEY` | Any provider sync, and the OAuth flow | Long random secret. Encrypts stored provider tokens and signs OAuth state. Without it, connecting is refused. |
+| `GOOGLE_CALENDAR_ENABLED` | Google | `true` to turn Google on. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google | From a Google Cloud OAuth client (web application). You must create it. |
+| `GOOGLE_REDIRECT_URI` | Google | `PUBLIC_BASE_URL` + `/api/calendar/connections/google/callback`. Add the same URL to the OAuth client. |
+| `GOOGLE_CALENDAR_ID` | Google (optional) | Defaults to `primary`. |
+| `MS_CALENDAR_ENABLED` | Outlook | `true` to turn Outlook on. |
+| `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Outlook | From an Azure app registration with the delegated `Calendars.ReadWrite` and `offline_access` permissions. You must create it. |
+| `MS_REDIRECT_URI` | Outlook | `PUBLIC_BASE_URL` + `/api/calendar/connections/outlook/callback`. |
+| `MS_TENANT_ID` | Outlook (optional) | Defaults to `common`. |
+
+Known gaps: sync is one way (CRM to provider). Events edited in Google or Outlook are not read back. Imported times are read as UTC when the file has no `Z` suffix or a time zone. Google and Outlook are tested against mocked HTTP only, with no live credentials.
 
 ## Commission rules
 
