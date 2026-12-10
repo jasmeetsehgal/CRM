@@ -9,6 +9,8 @@ const { validateProperty, assertValid } = require('../services/validate');
 const { canAccess, canEdit, isListingAgent } = require('../services/access');
 const { matchBuyersForProperty, MIN_SCORE_DEFAULT } = require('../services/match');
 const { checkinUrl, qrSvg } = require('../services/qr');
+const { isFeedable } = require('../services/reaxml');
+const { publishListing, PortalError } = require('../services/portal-publish');
 const config = require('../config');
 const { parsePaging, isObjectId, notFound, forbidden, propertyFilter } = require('./helpers');
 
@@ -214,6 +216,50 @@ router.post('/:id/match-alerts', async (req, res, next) => {
       }
     }
     return res.status(201).json({ propertyId: String(property._id), queued, skipped });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Publish this listing to the portal endpoint. Only live, public listings can be published.
+router.post('/:id/publish', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
+    const property = await Property.findById(req.params.id);
+    if (!property) return notFound(res, 'Property not found');
+    if (!canEdit(property, req.agent._id)) return forbidden(res, 'Only the listing or managing agent can publish this property');
+    if (!isFeedable(property)) return res.status(409).json({ error: 'Only live, public listings can be published' });
+
+    property.portal = { ...(property.portal ? property.portal.toObject() : {}), lastAttemptAt: new Date() };
+    try {
+      const result = await publishListing(property.toObject(), { config: config.portal });
+      property.portal.status = 'published';
+      property.portal.externalId = result.externalId || undefined;
+      property.portal.publishedAt = new Date();
+      property.portal.lastError = undefined;
+    } catch (err) {
+      if (err instanceof PortalError && err.status === 503) return res.status(503).json({ error: err.message });
+      if (!(err instanceof PortalError)) throw err;
+      property.portal.status = 'failed';
+      property.portal.lastError = err.message;
+    }
+    await property.save();
+    await recordAudit({ actorId: req.agent._id, action: 'property.publish', entityType: 'Property', entityId: property._id, detail: { status: property.portal.status } });
+    if (property.portal.status === 'failed') return res.status(502).json({ publish: property.portal });
+    return res.json({ publish: property.portal });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Current publish status for a listing you can access.
+router.get('/:id/publish-status', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
+    const property = await Property.findById(req.params.id).lean();
+    if (!property) return notFound(res, 'Property not found');
+    if (!canAccess(property, req.agent._id)) return forbidden(res);
+    return res.json({ publish: property.portal || { status: 'unpublished' } });
   } catch (err) {
     return next(err);
   }

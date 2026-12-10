@@ -391,6 +391,77 @@ test('API integration', { skip }, async (t) => {
     assert.doesNotMatch(xml, new RegExp(propertyId)); // this listing was sold by the deal test
   });
 
+  await t.test('publish is refused while portal publishing is disabled', async () => {
+    const created = await call('POST', '/api/properties', {
+      key: listing.apiKey,
+      body: { address: '5 Portal Ln', suburb: 'Surry Hills', postcode: '2010', listingType: 'sale', propertyType: 'house', price: 1200000 },
+    });
+    const res = await call('POST', `/api/properties/${created.body._id}/publish`, { key: listing.apiKey });
+    assert.equal(res.status, 503);
+    assert.equal((await call('GET', `/api/properties/${created.body._id}/publish-status`, { key: listing.apiKey })).body.publish.status, 'unpublished');
+  });
+
+  await t.test('publish sends the listing to the endpoint and records the result', async () => {
+    const http = require('node:http');
+    const hits = [];
+    const mock = http.createServer((req, res) => {
+      hits.push({ method: req.method, auth: req.headers.authorization });
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: 'rea-test-1' }));
+    });
+    await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+    const created = await call('POST', '/api/properties', {
+      key: listing.apiKey,
+      body: { address: '6 Publish Pl', suburb: 'Surry Hills', postcode: '2010', listingType: 'sale', propertyType: 'house', price: 1300000 },
+    });
+    const savedPortal = { ...config.portal };
+    Object.assign(config.portal, { enabled: true, url: `http://127.0.0.1:${mock.address().port}/listings/{id}`, token: 'mock-token' });
+    try {
+      const res = await call('POST', `/api/properties/${created.body._id}/publish`, { key: listing.apiKey });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.publish.status, 'published');
+      assert.equal(res.body.publish.externalId, 'rea-test-1');
+      assert.equal(hits.length, 1);
+      assert.equal(hits[0].method, 'PUT');
+      assert.equal(hits[0].auth, 'Bearer mock-token');
+      const status = await call('GET', `/api/properties/${created.body._id}/publish-status`, { key: listing.apiKey });
+      assert.equal(status.body.publish.status, 'published');
+    } finally {
+      Object.assign(config.portal, savedPortal);
+      await new Promise((r) => mock.close(r));
+    }
+  });
+
+  await t.test('a failed publish is recorded with the error', async () => {
+    const http = require('node:http');
+    const mock = http.createServer((req, res) => { res.writeHead(500); res.end('down'); });
+    await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+    const created = await call('POST', '/api/properties', {
+      key: listing.apiKey,
+      body: { address: '7 Fail St', suburb: 'Surry Hills', postcode: '2010', listingType: 'sale', propertyType: 'house', price: 1100000 },
+    });
+    const savedPortal = { ...config.portal };
+    Object.assign(config.portal, { enabled: true, url: `http://127.0.0.1:${mock.address().port}/listings/{id}`, token: 'mock-token' });
+    try {
+      const res = await call('POST', `/api/properties/${created.body._id}/publish`, { key: listing.apiKey });
+      assert.equal(res.status, 502);
+      assert.equal(res.body.publish.status, 'failed');
+      assert.match(res.body.publish.lastError, /500/);
+    } finally {
+      Object.assign(config.portal, savedPortal);
+      await new Promise((r) => mock.close(r));
+    }
+  });
+
+  await t.test('sold listings cannot be published and other agents cannot publish', async () => {
+    assert.equal((await call('POST', `/api/properties/${propertyId}/publish`, { key: listing.apiKey })).status, 409);
+    const created = await call('POST', '/api/properties', {
+      key: listing.apiKey,
+      body: { address: '8 Owner Way', suburb: 'Surry Hills', postcode: '2010', listingType: 'sale', propertyType: 'house', price: 1000000 },
+    });
+    assert.equal((await call('POST', `/api/properties/${created.body._id}/publish`, { key: stranger.apiKey })).status, 403);
+  });
+
   server.close();
   await mongoose.connection.db.dropDatabase();
   await mongoose.disconnect();

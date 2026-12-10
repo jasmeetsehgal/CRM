@@ -155,6 +155,13 @@ const propertySchema = new Schema(
     listingAgent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
     managingAgent: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
     sharedWith: [{ type: Schema.Types.ObjectId, ref: 'Agent' }],
+    portal: {
+      status: { type: String, enum: ['unpublished', 'published', 'failed'], default: 'unpublished' },
+      externalId: String,
+      lastAttemptAt: Date,
+      publishedAt: Date,
+      lastError: String,
+    },
   },
   { timestamps: true }
 );
