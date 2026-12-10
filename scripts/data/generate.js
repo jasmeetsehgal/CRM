@@ -19,7 +19,7 @@ function rng(seed) {
   };
 }
 
-function buildProperties({ count, agents, suburbs, streets, streetTypes, features }) {
+function buildProperties({ count, agents, suburbs, streetsBySuburb, features }) {
   const rand = rng(20261210);
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const between = (min, max) => Math.round(min + rand() * (max - min));
@@ -29,7 +29,7 @@ function buildProperties({ count, agents, suburbs, streets, streetTypes, feature
   while (docs.length < count) {
     const suburb = pick(suburbs);
     const number = between(1, 240);
-    const street = `${pick(streets)} ${pick(streetTypes)}`;
+    const street = pick(streetsBySuburb[suburb.name]); // a street that is in this suburb
     const address = `${number} ${street}`;
     const key = `${address}|${suburb.name}`;
     if (used.has(key)) continue;

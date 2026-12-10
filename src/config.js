@@ -4,6 +4,8 @@ module.exports = {
   port: Number(process.env.PORT) || 3000,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/crm',
   adminToken: process.env.ADMIN_TOKEN || '',
+  // Set TRUST_PROXY (e.g. 1) when the app runs behind a load balancer, so rate limits see the real client IP.
+  trustProxy: process.env.TRUST_PROXY ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY) : false,
   // Base URL used when printing QR codes for open-for-inspection check-in.
   // Portal publishing (realestate.com.au or another partner endpoint). Off until enabled.
   portal: {

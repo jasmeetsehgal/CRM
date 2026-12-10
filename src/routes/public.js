@@ -54,7 +54,7 @@ router.post('/enquiries', async (req, res, next) => {
     }
 
     const draft = {
-      name: body.name, email: body.email, phone: body.phone, intent: body.intent || 'general',
+      name: body.name, email: body.email, phone: String(body.phone || '').trim() || undefined, intent: body.intent || 'general',
       message: body.message, source: 'website',
     };
     const scored = scoreLead(await loadScoringRules(), leadContext(draft, property));
@@ -89,17 +89,18 @@ router.post('/properties/:id/checkin', async (req, res, next) => {
     if (!open) return res.status(409).json({ error: 'No inspection is open for this listing right now' });
 
     const email = body.email.toLowerCase().trim();
+    const phone = String(body.phone || '').trim();
     let buyer = await Buyer.findOne({ owner: property.listingAgent, email });
     if (!buyer) {
-      buyer = new Buyer({ name: body.name.trim(), email, phone: body.phone, owner: property.listingAgent,
+      buyer = new Buyer({ name: body.name.trim(), email, phone: phone || undefined, owner: property.listingAgent,
         ...buyerDefaultsForListing(property) });
     }
     if (body.financeStatus) buyer.financeStatus = body.financeStatus;
-    if (body.phone) buyer.phone = body.phone;
+    if (phone) buyer.phone = phone;
     await buyer.save();
 
     await Inspection.updateOne({ _id: open._id }, {
-      $push: { attendees: { name: body.name.trim(), email, phone: body.phone, financeStatus: body.financeStatus || 'none', buyer: buyer._id } },
+      $push: { attendees: { name: body.name.trim(), email, phone: phone || undefined, financeStatus: body.financeStatus || 'none', buyer: buyer._id } },
     });
     return res.status(201).json({ message: 'Thanks for coming. The agent will be in touch.', inspectionId: String(open._id) });
   } catch (err) {

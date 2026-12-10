@@ -38,13 +38,43 @@ const SUBURBS = [
   { name: 'Kingsford', postcode: '2032', lat: -33.925, lng: 151.228 },
 ];
 
-const STREETS = [
-  'Crown', 'Oxford', 'King', 'Victoria', 'Glebe Point', 'Macleay', 'Bourke', 'Elizabeth', 'Pitt', 'Church',
-  'George', 'Liverpool', 'Military', 'Beach', 'Park', 'Albert', 'Queen', 'Station', 'Gladstone', 'Kent',
-  'Fitzroy', 'Mary', 'Bridge', 'Hill', 'Terrace', 'Walker', 'Anzac', 'Hampden', 'Carrington', 'Denison',
-  'Llewellyn', 'Wentworth', 'Denison', 'Mount', 'Forest', 'Cleveland', 'Rowe', 'Lawson', 'Ross', 'Erskine',
-];
-const STREET_TYPES = ['St', 'Rd', 'Ave', 'Pde', 'Cres', 'Lane', 'Ct', 'Dr', 'Tce', 'Pl'];
+// Real street names, grouped by the suburb they are in, so every generated address is in the suburb it is listed under.
+// House numbers are random, so the full addresses are still illustrative and must be checked before use as real listings.
+const STREETS_BY_SUBURB = {
+  'Surry Hills': ['Crown St', 'Bourke St', 'Cleveland St', 'Elizabeth St', 'Riley St', 'Foveaux St'],
+  'Newtown': ['King St', 'Enmore Rd', 'Missenden Rd', 'Australia St', 'Lennox St'],
+  'Bondi': ['Campbell Pde', 'Hall St', 'Curlewis St', 'Gould St', 'Consett Ave'],
+  'Manly': ['The Corso', 'Pittwater Rd', 'Sydney Rd', 'Wentworth St', 'Victoria Pde'],
+  'Parramatta': ['Church St', 'George St', 'Macquarie St', 'Phillip St', 'Market St'],
+  'Chatswood': ['Victoria Ave', 'Railway St', 'Anderson St', 'Archer St', 'Albert Ave'],
+  'Ryde': ['Victoria Rd', 'Blaxland Rd', 'Devlin St', 'Church St'],
+  'Randwick': ['Belmore Rd', 'Alison Rd', 'Avoca St', 'Darley Rd', 'Coogee St'],
+  'Marrickville': ['Marrickville Rd', 'Illawarra Rd', 'Victoria Rd', 'Petersham Rd'],
+  'Strathfield': ['The Boulevarde', 'Albert Rd', 'Homebush Rd', 'Redmyre Rd'],
+  'Pyrmont': ['Harris St', 'Union St', 'Pyrmont St', 'Bulwara Rd'],
+  'Balmain': ['Darling St', 'Terry St', 'Ann St', 'Mort St', 'Johnston St'],
+  'Coogee': ['Arden St', 'Dolphin St', 'Carr St', 'Coogee Bay Rd'],
+  'Mosman': ['Military Rd', 'Raglan St', 'Avenue Rd', 'Spit Rd'],
+  'North Sydney': ['Miller St', 'Berry St', 'Ridge St', 'Walker St'],
+  'Burwood': ['Burwood Rd', 'Shaftesbury Rd', 'Park Rd', 'Railway Pde'],
+  'Hurstville': ['Forest Rd', 'Park Rd', 'Dora St', 'Ormond St'],
+  'Kogarah': ['Rocky Point Rd', 'Railway Pde', 'Kensington St', 'Gray St'],
+  'Cronulla': ['Cronulla St', 'Surf Rd', 'Gerrale St', 'Tonkin St'],
+  'Dee Why': ['Pittwater Rd', 'Oaks Ave', 'Howard Ave', 'Fisher Rd'],
+  'Lane Cove': ['Longueville Rd', 'Lane Cove Rd', 'Mowbray Rd', 'Burns Bay Rd'],
+  'Epping': ['Beecroft Rd', 'Rawson Rd', 'Oxford Rd', 'Epping Rd'],
+  'Hornsby': ['Pacific Hwy', 'George St', 'Hunter St', 'Florence St'],
+  'Penrith': ['High St', 'Station St', 'Lawson St', 'Woodriff St'],
+  'Liverpool': ['Macquarie St', 'George St', 'Bigge St', 'Terminus St'],
+  'Rozelle': ['Darling St', 'Victoria Rd', 'Evans St', 'Balmain Rd'],
+  'Leichhardt': ['Norton St', 'Marion St', 'Flood St', 'Parramatta Rd'],
+  'Ashfield': ['Liverpool Rd', 'Frederick St', 'Holden St', 'Milton St'],
+  'Zetland': ['Zetland Ave', 'Joynton Ave', 'Wellington St', 'Botany Rd'],
+  'Erskineville': ['Erskineville Rd', 'Swanson St', 'Alice St', 'Ellen St'],
+  'Maroubra': ['Maroubra Rd', 'Anzac Pde', 'Pacific Pde', 'Fitzgerald Ave'],
+  'Kingsford': ['Anzac Pde', 'Barker St', 'Gardeners Rd', 'Dayman St'],
+};
+
 
 const FEATURES = [
   'Air conditioning', 'Balcony', 'Courtyard', 'Garden', 'Pool', 'Renovated kitchen', 'Solar panels',
@@ -52,4 +82,4 @@ const FEATURES = [
   'Floorboards', 'Outdoor entertaining', 'Close to transport', 'Close to schools',
 ];
 
-module.exports = { SUBURBS, STREETS, STREET_TYPES, FEATURES };
+module.exports = { SUBURBS, STREETS_BY_SUBURB, FEATURES };

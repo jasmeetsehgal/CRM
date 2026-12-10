@@ -23,24 +23,12 @@
     .meta { font-size: .9rem; color: var(--muted); }
     form.enquiry { background: #fff; border: 1px solid var(--sky-border); border-top: 5px solid var(--sky); padding: 1rem; border-radius: 10px; display: grid; gap: .5rem; align-self: start; }
     .msg { font-size: .9rem; }
-    .alerts { grid-column: 1 / -1; background: #fff; border: 1px solid var(--sky-border); border-left: 6px solid var(--yellow); border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px rgba(14,42,58,.08); }
-    .alerts ul { margin: .25rem 0 .75rem; padding-left: 1.2rem; }
-    .alerts .overdue { color: #A11D1D; }
     @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <header><h1 style="margin:0;font-size:1.4rem">Sydney Property Listings</h1></header>
   <main>
-    <section class="alerts" id="alerts" hidden>
-      <h2 style="margin:0 0 .5rem;font-size:1.1rem">Your calendar alerts</h2>
-      <form id="alertsKey" class="filters">
-        <input name="key" type="password" placeholder="Agent API key or session token" autocomplete="off" required>
-        <button type="submit">Show my alerts</button>
-        <button type="button" id="alertsForget">Forget key</button>
-      </form>
-      <div id="alertsBody" class="meta"></div>
-    </section>
     <section>
       <form class="filters" id="filters">
         <input name="suburb" placeholder="Suburb">
@@ -82,63 +70,40 @@
           <div><strong>${esc(p.address)}</strong><br>${esc(p.suburb)} NSW ${esc(p.postcode)}</div>
           <div class="meta">${p.bedrooms} bed · ${p.bathrooms} bath · ${p.parking} car · ${esc(p.propertyType)}</div>
           <p class="meta">${esc(p.description)}</p>
-          <button type="button" onclick="pick('${p._id}', '${esc(p.address)}')">Enquire</button>
+          <button type="button" class="enquire" data-id="${esc(p._id)}" data-address="${esc(p.address)}">Enquire</button>
         </article>`).join('') || '<p>No properties match your search.</p>';
       document.getElementById('count').textContent = `${body.total} listings found`;
     }
 
-    function pick(id, address) {
-      document.querySelector('#enquiry [name=propertyId]').value = id;
-      document.getElementById('enquiryMsg').textContent = `Enquiring about ${address}`;
-    }
+    // Address and id come from data attributes, not inline JavaScript, so odd characters cannot break out of a script string.
+    document.getElementById('results').addEventListener('click', (e) => {
+      const btn = e.target.closest('button.enquire');
+      if (!btn) return;
+      document.querySelector('#enquiry [name=propertyId]').value = btn.dataset.id;
+      document.getElementById('enquiryMsg').textContent = `Enquiring about ${btn.dataset.address}`;
+    });
 
     document.getElementById('filters').addEventListener('submit', (e) => { e.preventDefault(); search(); });
 
     document.getElementById('enquiry').addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target));
-      if (!data.propertyId) delete data.propertyId;
+      for (const key of Object.keys(data)) if (String(data[key]).trim() === '' && key !== 'message') delete data[key];
       const out = document.getElementById('enquiryMsg');
       const res = await fetch('/api/public/enquiries', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
       });
       const body = await res.json();
-      if (res.ok) { out.textContent = body.message; e.target.reset(); } else { out.textContent = body.error || 'Something went wrong'; }
-    });
-
-    // Agent alerts. The key is kept in this browser only (localStorage), and sent as a bearer token.
-    async function loadAlerts() {
-      const key = localStorage.getItem('crmAgentKey');
-      if (!key) return;
-      document.getElementById('alerts').hidden = false;
-      const out = document.getElementById('alertsBody');
-      const res = await fetch('/api/calendar/alerts?hours=48', { headers: { Authorization: `Bearer ${key}` } });
-      const body = await res.json();
-      if (!res.ok) { out.textContent = body.error || 'Could not load alerts'; return; }
-      const when = (d) => new Date(d).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short' });
-      const list = (items, cls = '') => items.length
-        ? `<ul class="${cls}">${items.map((e) => `<li>${esc(when(e.startsAt))} · ${esc(e.title)}${e.location ? ' · ' + esc(e.location) : ''}</li>`).join('')}</ul>`
-        : '<p>None.</p>';
-      out.innerHTML = `
-        <strong>Overdue follow-ups</strong>${list(body.overdueFollowUps, 'overdue')}
-        <strong>Follow-ups due in the next ${body.windowHours} hours</strong>${list(body.followUpsDue)}
-        <strong>Appointments in the next ${body.windowHours} hours</strong>${list(body.upcomingAppointments)}`;
-    }
-
-    document.getElementById('alertsKey').addEventListener('submit', (e) => {
-      e.preventDefault();
-      localStorage.setItem('crmAgentKey', new FormData(e.target).get('key'));
-      e.target.reset();
-      loadAlerts();
-    });
-    document.getElementById('alertsForget').addEventListener('click', () => {
-      localStorage.removeItem('crmAgentKey');
-      document.getElementById('alerts').hidden = true;
-      document.getElementById('alertsBody').textContent = '';
+      if (res.ok) {
+        out.textContent = body.message;
+        e.target.reset();
+      } else {
+        const details = body.details ? Object.values(body.details).join('; ') : '';
+        out.textContent = details || body.error || 'Something went wrong';
+      }
     });
 
     search();
-    loadAlerts();
   </script>
 </body>
 </html>

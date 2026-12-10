@@ -46,11 +46,15 @@ function validateProperty(body, { partial = false } = {}) {
   return errors;
 }
 
+// An optional field left blank in a form arrives as '' and counts as not given.
+const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
+const PHONE = /^[+\d\s()-]{6,20}$/;
+
 function validateEnquiry(body) {
   const errors = {};
   if (!isNonEmptyString(body.name)) errors.name = 'name is required';
   if (!isNonEmptyString(body.email) || !EMAIL.test(body.email)) errors.email = 'a valid email is required';
-  if (body.phone !== undefined && !/^[+\d\s()-]{6,20}$/.test(String(body.phone))) errors.phone = 'invalid phone number';
+  if (!isBlank(body.phone) && !PHONE.test(String(body.phone).trim())) errors.phone = 'invalid phone number';
   if (body.intent !== undefined && !ENQUIRY_INTENTS.includes(body.intent)) {
     errors.intent = `must be one of ${ENQUIRY_INTENTS.join(', ')}`;
   }
@@ -65,7 +69,7 @@ function validateBuyer(body, { partial = false } = {}) {
 
   if (need('name') && !isNonEmptyString(body.name)) errors.name = 'name is required';
   if (need('email') && (!isNonEmptyString(body.email) || !EMAIL.test(body.email))) errors.email = 'a valid email is required';
-  if (body.phone !== undefined && !/^[+\d\s()-]{6,20}$/.test(String(body.phone))) errors.phone = 'invalid phone number';
+  if (!isBlank(body.phone) && !PHONE.test(String(body.phone).trim())) errors.phone = 'invalid phone number';
   if (need('intent') && !BUYER_INTENTS.includes(body.intent)) errors.intent = "must be 'buy' or 'rent'";
   if (body.minPrice !== undefined && !isMoney(body.minPrice)) errors.minPrice = 'must be a non-negative number';
   if (body.maxPrice !== undefined && !isMoney(body.maxPrice)) errors.maxPrice = 'must be a non-negative number';
@@ -107,7 +111,7 @@ function validateCheckin(body) {
   const errors = {};
   if (!isNonEmptyString(body.name)) errors.name = 'name is required';
   if (!isNonEmptyString(body.email) || !EMAIL.test(body.email)) errors.email = 'a valid email is required';
-  if (body.phone !== undefined && !/^[+\d\s()-]{6,20}$/.test(String(body.phone))) errors.phone = 'invalid phone number';
+  if (!isBlank(body.phone) && !PHONE.test(String(body.phone).trim())) errors.phone = 'invalid phone number';
   if (body.financeStatus !== undefined && !FINANCE_STATUSES.includes(body.financeStatus)) {
     errors.financeStatus = `must be one of ${FINANCE_STATUSES.join(', ')}`;
   }

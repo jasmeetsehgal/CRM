@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const config = require('../src/config');
 const { Agent, Property, Lead, Deal, Buyer } = require('../src/models');
-const { SUBURBS, STREETS, STREET_TYPES, FEATURES } = require('./data/sydney');
+const { SUBURBS, STREETS_BY_SUBURB, FEATURES } = require('./data/sydney');
 const { buildProperties, AGENTS } = require('./data/generate');
 const { buildBuyers } = require('./data/buyers');
 
@@ -29,7 +29,7 @@ async function main() {
     keys.push({ name: a.name, email: a.email, apiKey });
   }
 
-  const docs = buildProperties({ count, agents, suburbs: SUBURBS, streets: STREETS, streetTypes: STREET_TYPES, features: FEATURES });
+  const docs = buildProperties({ count, agents, suburbs: SUBURBS, streetsBySuburb: STREETS_BY_SUBURB, features: FEATURES });
   await Property.insertMany(docs);
   const buyers = buildBuyers(agents);
   await Buyer.insertMany(buyers);

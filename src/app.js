@@ -2,6 +2,9 @@
 
 const path = require('path');
 const express = require('express');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const config = require('./config');
 const mongoose = require('mongoose');
 const agentRoutes = require('./routes/agents');
 const propertyRoutes = require('./routes/properties');
@@ -17,9 +20,39 @@ const publicRoutes = require('./routes/public');
 const calendarRoutes = require('./routes/calendar');
 const { ValidationError } = require('./services/validate');
 
-function createApp() {
+// Limits per client IP over a window. Options can be overridden per call (tests use small numbers).
+function limiter(max, windowMs, message) {
+  return rateLimit({
+    windowMs,
+    limit: max,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: message },
+  });
+}
+
+function createApp(options = {}) {
+  const limits = { api: 600, login: 10, public: 60, windowMs: 15 * 60e3, ...options.rateLimits };
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+  // Security headers. The public pages use small inline scripts and styles, so those are allowed explicitly.
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+  }));
+  app.use('/api', limiter(limits.api, limits.windowMs, 'Too many requests. Please wait a few minutes and try again.'));
+  app.use('/api/auth/login', limiter(limits.login, limits.windowMs, 'Too many sign-in attempts. Please wait 15 minutes.'));
+  app.use('/api/public', limiter(limits.public, limits.windowMs, 'Too many requests from this address. Please try again later.'));
   app.use(express.json({ limit: '100kb' }));
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
