@@ -99,8 +99,17 @@
     status('Loading…');
     const render = views[id];
     Promise.resolve(render())
-      .then((html) => { $('view').innerHTML = html; status(''); })
+      .then((html) => { $('view').innerHTML = html; status(''); applyFlash(); })
       .catch((err) => { if (err.message !== 'Signed out') status(err.message, 'error'); });
+  }
+
+  // A success message has to survive the re-render that follows it, so it is kept and shown after the view is drawn.
+  function flash(key, text, ok) { state.flash = { key, text, ok }; }
+  function applyFlash() {
+    const f = state.flash;
+    state.flash = null;
+    const el = f && document.querySelector(`[data-msg="${f.key}"]`);
+    if (el) { el.textContent = f.text; el.className = `msg ${f.ok ? 'ok' : 'error'}`; }
   }
 
   // Each view returns HTML. Event handlers are attached once, in the delegated listeners below.
@@ -318,18 +327,18 @@
         ['price', 'bedrooms', 'bathrooms', 'parking'].forEach((k) => { if (f[k] !== undefined) f[k] = Number(f[k]); });
         f.postcode = String(f.postcode);
         await api('propertyCreate', {}, f);
-        report(form, 'Property saved.', true);
+        flash(kind, 'Property saved.', true);
       } else if (kind === 'buyer') {
         ['minPrice', 'maxPrice', 'minBedrooms'].forEach((k) => { if (f[k] !== undefined) f[k] = Number(f[k]); });
         f.suburbs = L.splitList(f.suburbs);
         await api('buyerCreate', {}, f);
-        report(form, 'Buyer saved.', true);
+        flash(kind, 'Buyer saved.', true);
       } else if (kind === 'inspection') {
         await api('inspectionCreate', {}, { propertyId: f.propertyId, startsAt: L.toIso(f.startsAt), endsAt: L.toIso(f.endsAt) });
-        report(form, 'Inspection scheduled.', true);
+        flash(kind, 'Inspection scheduled.', true);
       } else if (kind === 'event') {
         await api('calendarCreate', {}, { kind: f.kind, title: f.title, startsAt: L.toIso(f.startsAt), endsAt: L.toIso(f.endsAt), location: f.location || '' });
-        report(form, 'Added to your calendar.', true);
+        flash(kind, 'Added to your calendar.', true);
       }
       route();
     } catch (err) {
