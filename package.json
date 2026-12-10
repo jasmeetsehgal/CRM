@@ -10,7 +10,7 @@
     "start": "node src/server.js",
     "seed": "node scripts/seed.js",
     "test": "node --test test/",
-    "test:unit": "node --test test/commission.test.js test/access.test.js test/match.test.js test/inspection.test.js"
+    "test:unit": "node --test test/commission.test.js test/access.test.js test/match.test.js test/inspection.test.js test/automation.test.js"
   },
   "repository": {
     "type": "git",

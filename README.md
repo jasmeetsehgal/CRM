@@ -8,6 +8,7 @@ A CRM for real estate agents in Sydney. It covers:
 - **Commissions:** when a sale or lease is recorded, the agency commission is split between the listing, selling and managing agents. Missing roles are redistributed. Each agent can see their own commission summary.
 - **Buyers and matching:** agents record buyer or renter requirements (budget, suburbs, bedrooms, property type, finance status). A 0-100 match score ranks properties for a buyer and buyers for a property. See the matching rules below.
 - **Open for inspection:** schedule inspections per listing. Print the QR code from `/api/properties/:id/qr`. Visitors check in on `public/checkin.html`, and each one becomes or updates a buyer for the listing agent in the attendee register. Sending the brochure by email or WhatsApp is not built yet.
+- **Lead scoring and assignment:** every website enquiry gets a 0-100 score and a band (hot 70+, warm 40+, cold below). The default rules cover phone number, listing enquiry, intent, wording in the message and listing price. Assignment rules run in priority order: fixed, round robin, or least loaded (fewest open leads). With no rule, the listing agent gets the lead. Admins manage rules under `/api/automation` with `X-Admin-Token`.
 - **Seed data:** 100 illustrative Sydney properties across 30 suburbs, 8 sample buyers, and four sample agents.
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
@@ -79,6 +80,11 @@ All agent endpoints need `Authorization: Bearer <apiKey>`. Admin endpoints need 
 | GET | `/api/inspections` | agent | Inspections on listings you can access. Filter with `propertyId`. |
 | GET | `/api/inspections/:id` | agent with access | Inspection with its attendee register. |
 | POST | `/api/public/properties/:id/checkin` | anyone (from QR code) | Check in at an open inspection. Creates or updates a buyer for the listing agent. Returns 409 when no inspection is open. |
+| GET, POST | `/api/automation/scoring-rules` | admin | List or add scoring rules. Body: `field`, `op` (`not_empty`, `empty`, `equals`, `contains`, `gte`, `lte`, `in`), `value`, `weight`, `label`. |
+| DELETE | `/api/automation/scoring-rules/:id` | admin | Remove a scoring rule. |
+| GET, POST | `/api/automation/assignment-rules` | admin | List or add assignment rules. Body: `name`, `strategy` (`fixed`, `round_robin`, `least_loaded`), `pool` or `fixedAgentId`, `priority`, optional `minScore`. |
+| DELETE | `/api/automation/assignment-rules/:id` | admin | Remove an assignment rule. |
+| POST | `/api/automation/recalculate-scores` | admin | Re-score all leads with the current rules. |
 | GET | `/api/buyers/:id/matches` | owner or assigned agent | Properties from listings you can access that suit this buyer, best first. Query: `minScore`. |
 
 ### Example

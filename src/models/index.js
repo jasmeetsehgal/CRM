@@ -48,6 +48,34 @@ const inspectionSchema = new Schema(
   { timestamps: true }
 );
 
+const scoringRuleSchema = new Schema(
+  {
+    field: { type: String, required: true, trim: true },
+    op: { type: String, required: true },
+    value: Schema.Types.Mixed,
+    weight: { type: Number, required: true, min: 0, max: 100 },
+    label: { type: String, default: '' },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+const assignmentRuleSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    strategy: { type: String, required: true, enum: ['fixed', 'round_robin', 'least_loaded'] },
+    pool: [{ type: Schema.Types.ObjectId, ref: 'Agent' }],
+    fixedAgent: { type: Schema.Types.ObjectId, ref: 'Agent' },
+    priority: { type: Number, required: true, default: 100 },
+    minScore: { type: Number, min: 0, max: 100 },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+// Round robin position per assignment rule. _id is the rule id.
+const assignmentCursorSchema = new Schema({ _id: String, index: { type: Number, default: 0 } }, { versionKey: false });
+
 const agentSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -102,6 +130,9 @@ const leadSchema = new Schema(
     assignedAgent: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
     status: { type: String, enum: ['new', 'contacted', 'qualified', 'closed'], default: 'new' },
     notes: [{ body: String, agent: { type: Schema.Types.ObjectId, ref: 'Agent' }, at: { type: Date, default: Date.now } }],
+    score: { type: Number, default: 0, min: 0, max: 100, index: true },
+    scoreBand: { type: String, enum: ['hot', 'warm', 'cold'], default: 'cold' },
+    scoreReasons: [String],
   },
   { timestamps: true }
 );
@@ -137,5 +168,8 @@ const Lead = mongoose.model('Lead', leadSchema);
 const Deal = mongoose.model('Deal', dealSchema);
 const Buyer = mongoose.model('Buyer', buyerSchema);
 const Inspection = mongoose.model('Inspection', inspectionSchema);
+const ScoringRule = mongoose.model('ScoringRule', scoringRuleSchema);
+const AssignmentRule = mongoose.model('AssignmentRule', assignmentRuleSchema);
+const AssignmentCursor = mongoose.model('AssignmentCursor', assignmentCursorSchema);
 
-module.exports = { Agent, Property, Lead, Deal, Buyer, Inspection };
+module.exports = { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor };

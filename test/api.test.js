@@ -16,11 +16,12 @@ test('API integration', { skip }, async (t) => {
   const config = require('../src/config');
   config.adminToken = ADMIN;
   const { createApp } = require('../src/app');
-  const { Agent, Property, Lead, Deal, Buyer, Inspection } = require('../src/models');
+  const { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor } = require('../src/models');
 
   await mongoose.connect(URI, { dbName: 'crm_test' });
   await Promise.all([
     Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({}), Buyer.deleteMany({}), Inspection.deleteMany({}),
+    ScoringRule.deleteMany({}), AssignmentRule.deleteMany({}), AssignmentCursor.deleteMany({}),
   ]);
   const server = createApp().listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -262,6 +263,50 @@ test('API integration', { skip }, async (t) => {
   await t.test('health endpoint reports database state', async () => {
     const res = await fetch(`${base}/health`);
     assert.equal(res.status, 200);
+  });
+
+  await t.test('enquiry is scored by default rules and kept with the listing agent when no assignment rule exists', async () => {
+    const res = await call('POST', '/api/public/enquiries', {
+      body: { name: 'Hot Lead', email: 'hot@example.com', phone: '0400 111 222', message: 'Can we inspect this pre-approved?', propertyId, intent: 'buy' },
+    });
+    assert.equal(res.status, 201);
+    const lead = await Lead.findById(res.body.id).lean();
+    assert.ok(lead.score >= 70, `score was ${lead.score}`);
+    assert.equal(lead.scoreBand, 'hot');
+    assert.equal(String(lead.assignedAgent), listing.id);
+  });
+
+  await t.test('admin manages scoring rules and recalculation re-scores leads', async () => {
+    assert.equal((await call('GET', '/api/automation/scoring-rules', { key: listing.apiKey })).status, 401);
+    const rule = await call('POST', '/api/automation/scoring-rules', {
+      admin: true, body: { field: 'email', op: 'contains', value: 'example', weight: 50, label: 'Example mail' },
+    });
+    assert.equal(rule.status, 201);
+    const recalc = await call('POST', '/api/automation/recalculate-scores', { admin: true });
+    assert.equal(recalc.status, 200);
+    assert.ok(recalc.body.updated >= 2);
+    assert.equal((await call('DELETE', `/api/automation/scoring-rules/${rule.body._id}`, { admin: true })).status, 204);
+  });
+
+  await t.test('round robin assignment rule spreads enquiries across the pool', async () => {
+    const rule = await call('POST', '/api/automation/assignment-rules', {
+      admin: true, body: { name: 'Round robin', strategy: 'round_robin', pool: [buyer.id, manager.id], priority: 1 },
+    });
+    assert.equal(rule.status, 201);
+    const assigned = [];
+    for (const n of [1, 2]) {
+      const res = await call('POST', '/api/public/enquiries', {
+        body: { name: `RR ${n}`, email: `rr${n}@example.com`, message: 'Info please', propertyId },
+      });
+      assigned.push(String((await Lead.findById(res.body.id).lean()).assignedAgent));
+    }
+    assert.deepEqual(assigned.sort(), [buyer.id, manager.id].sort());
+  });
+
+  await t.test('invalid assignment rule is rejected', async () => {
+    const res = await call('POST', '/api/automation/assignment-rules', { admin: true, body: { name: '', strategy: 'fixed', priority: 1 } });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.details.fixedAgentId);
   });
 
   server.close();

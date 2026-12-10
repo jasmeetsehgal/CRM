@@ -2,6 +2,8 @@
 
 const express = require('express');
 const { Buyer, Inspection, Lead, Property } = require('../models');
+const { scoreLead, leadContext } = require('../services/lead-score');
+const { loadScoringRules, assignLead } = require('../services/automation');
 const { validateEnquiry, validateCheckin, assertValid } = require('../services/validate');
 const { findOpenInspection, buyerDefaultsForListing } = require('../services/inspection');
 const { parsePaging, isObjectId, notFound, propertyFilter } = require('./helpers');
@@ -51,15 +53,20 @@ router.post('/enquiries', async (req, res, next) => {
       if (!property) return notFound(res, 'Property not found');
     }
 
+    const draft = {
+      name: body.name, email: body.email, phone: body.phone, intent: body.intent || 'general',
+      message: body.message, source: 'website',
+    };
+    const scored = scoreLead(await loadScoringRules(), leadContext(draft, property));
+    const assignedAgent = await assignLead(scored.score, property);
+
     const lead = await Lead.create({
-      name: body.name,
-      email: body.email,
-      phone: body.phone,
-      intent: body.intent || 'general',
-      message: body.message,
-      source: 'website',
+      ...draft,
       property: property ? property._id : undefined,
-      assignedAgent: property ? property.listingAgent : undefined,
+      assignedAgent: assignedAgent || undefined,
+      score: scored.score,
+      scoreBand: scored.band,
+      scoreReasons: scored.reasons,
     });
     return res.status(201).json({ id: lead.id, status: lead.status, message: 'Thanks, an agent will contact you shortly.' });
   } catch (err) {

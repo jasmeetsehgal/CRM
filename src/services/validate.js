@@ -89,6 +89,8 @@ function validateBuyer(body, { partial = false } = {}) {
 }
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
+const { OPS } = require('./lead-score');
+const { STRATEGIES } = require('./assignment');
 
 function validateInspection(body) {
   const errors = {};
@@ -112,6 +114,37 @@ function validateCheckin(body) {
   return errors;
 }
 
+function validateScoringRule(body) {
+  const errors = {};
+  if (!isNonEmptyString(body.field)) errors.field = 'field is required';
+  if (!OPS.includes(body.op)) errors.op = `must be one of ${OPS.join(', ')}`;
+  if (typeof body.weight !== 'number' || !Number.isFinite(body.weight) || body.weight < 0 || body.weight > 100) {
+    errors.weight = 'weight must be a number from 0 to 100';
+  }
+  if (['equals', 'contains', 'gte', 'lte', 'in'].includes(body.op) && body.value === undefined) {
+    errors.value = 'value is required for this operator';
+  }
+  return errors;
+}
+
+function validateAssignmentRule(body) {
+  const errors = {};
+  if (!isNonEmptyString(body.name)) errors.name = 'name is required';
+  if (!STRATEGIES.includes(body.strategy)) errors.strategy = `must be one of ${STRATEGIES.join(', ')}`;
+  const objectId = /^[a-f\d]{24}$/i;
+  if (body.strategy === 'fixed' && !objectId.test(String(body.fixedAgentId || ''))) {
+    errors.fixedAgentId = 'fixedAgentId is required for a fixed rule';
+  }
+  if (body.strategy !== 'fixed' && !(Array.isArray(body.pool) && body.pool.length > 0 && body.pool.every((id) => objectId.test(String(id))))) {
+    errors.pool = 'pool must be a non-empty list of agent ids';
+  }
+  if (typeof body.priority !== 'number' || !Number.isInteger(body.priority)) errors.priority = 'priority must be an integer';
+  if (body.minScore !== undefined && body.minScore !== null && !(typeof body.minScore === 'number' && body.minScore >= 0 && body.minScore <= 100)) {
+    errors.minScore = 'minScore must be from 0 to 100';
+  }
+  return errors;
+}
+
 function assertValid(errors) {
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 }
@@ -123,6 +156,8 @@ module.exports = {
   validateBuyer,
   validateInspection,
   validateCheckin,
+  validateScoringRule,
+  validateAssignmentRule,
   assertValid,
   BUYER_INTENTS,
   FINANCE_STATUSES,
