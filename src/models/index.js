@@ -1,0 +1,97 @@
+'use strict';
+
+const mongoose = require('mongoose');
+const crypto = require('crypto');
+const { PROPERTY_TYPES, PROPERTY_STATUS, LISTING_TYPES, ENQUIRY_INTENTS } = require('../services/validate');
+
+const { Schema } = mongoose;
+
+const agentSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    phone: { type: String, trim: true },
+    agency: { type: String, trim: true },
+    apiKeyHash: { type: String, required: true, select: false },
+  },
+  { timestamps: true }
+);
+
+const propertySchema = new Schema(
+  {
+    address: { type: String, required: true, trim: true },
+    suburb: { type: String, required: true, trim: true, index: true },
+    state: { type: String, default: 'NSW', trim: true },
+    postcode: { type: String, required: true, match: /^\d{4}$/ },
+    location: {
+      type: { type: String, enum: ['Point'], default: 'Point' },
+      coordinates: { type: [Number], default: undefined }, // [lng, lat]
+    },
+    listingType: { type: String, enum: LISTING_TYPES, required: true },
+    propertyType: { type: String, enum: PROPERTY_TYPES, required: true },
+    status: { type: String, enum: PROPERTY_STATUS, default: 'active', index: true },
+    price: { type: Number, required: true, min: 0 },
+    bedrooms: { type: Number, default: 0, min: 0 },
+    bathrooms: { type: Number, default: 0, min: 0 },
+    parking: { type: Number, default: 0, min: 0 },
+    landArea: { type: Number, min: 0 }, // square metres
+    floorArea: { type: Number, min: 0 }, // square metres
+    description: { type: String, default: '' },
+    features: [String],
+    images: [String],
+    isPublic: { type: Boolean, default: true, index: true },
+    listingAgent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
+    managingAgent: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
+    sharedWith: [{ type: Schema.Types.ObjectId, ref: 'Agent' }],
+  },
+  { timestamps: true }
+);
+propertySchema.index({ location: '2dsphere' }, { sparse: true });
+
+const leadSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    phone: { type: String, trim: true },
+    intent: { type: String, enum: ENQUIRY_INTENTS, default: 'general' },
+    message: { type: String, required: true },
+    source: { type: String, default: 'website' },
+    property: { type: Schema.Types.ObjectId, ref: 'Property', index: true },
+    assignedAgent: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
+    status: { type: String, enum: ['new', 'contacted', 'qualified', 'closed'], default: 'new' },
+    notes: [{ body: String, agent: { type: Schema.Types.ObjectId, ref: 'Agent' }, at: { type: Date, default: Date.now } }],
+  },
+  { timestamps: true }
+);
+
+const dealSchema = new Schema(
+  {
+    property: { type: Schema.Types.ObjectId, ref: 'Property', required: true, index: true },
+    type: { type: String, enum: LISTING_TYPES, required: true },
+    price: { type: Number, required: true, min: 0 },
+    rate: { type: Number, required: true, min: 0, max: 1 },
+    commissionTotal: { type: Number, required: true, min: 0 },
+    // Stored snapshot of each agent's share, so later changes to rules do not rewrite history.
+    shares: [
+      {
+        role: { type: String, enum: ['listing', 'selling', 'manager'], required: true },
+        agent: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
+        weight: Number,
+        amount: { type: Number, required: true },
+        _id: false,
+      },
+    ],
+    closedAt: { type: Date, default: Date.now },
+    recordedBy: { type: Schema.Types.ObjectId, ref: 'Agent' },
+  },
+  { timestamps: true }
+);
+
+agentSchema.statics.hashKey = (key) => crypto.createHash('sha256').update(key).digest('hex');
+
+const Agent = mongoose.model('Agent', agentSchema);
+const Property = mongoose.model('Property', propertySchema);
+const Lead = mongoose.model('Lead', leadSchema);
+const Deal = mongoose.model('Deal', dealSchema);
+
+module.exports = { Agent, Property, Lead, Deal };

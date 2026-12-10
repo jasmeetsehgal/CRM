@@ -1,0 +1,41 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      MONGODB_URI: mongodb://mongo:27017/crm
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-token}
+    ports:
+      - "3000:3000"
+
+  # Runs the test suite against the mongo service. Usage: docker compose --profile test run --rm test
+  test:
+    profiles: ["test"]
+    build: .
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      TEST_MONGODB_URI: mongodb://mongo:27017/crm_test
+      ADMIN_TOKEN: test-admin-token
+    command: ["npm", "test"]
+
+volumes:
+  mongo-data:

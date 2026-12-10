@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sydney Property Listings</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1d2330; }
+    header { background: #12355b; color: #fff; padding: 1rem 1.5rem; }
+    main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1.5rem; grid-template-columns: 2fr 1fr; }
+    .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    input, select, textarea, button { font: inherit; padding: .5rem; border: 1px solid #c7ccd6; border-radius: 6px; }
+    button { background: #12355b; color: #fff; border: none; cursor: pointer; }
+    .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    .card { background: #fff; border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .price { font-weight: 700; color: #12355b; }
+    .meta { font-size: .9rem; color: #5b6475; }
+    form.enquiry { background: #fff; padding: 1rem; border-radius: 10px; display: grid; gap: .5rem; align-self: start; }
+    .msg { font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <header><h1 style="margin:0;font-size:1.4rem">Sydney Property Listings</h1></header>
+  <main>
+    <section>
+      <form class="filters" id="filters">
+        <input name="suburb" placeholder="Suburb">
+        <select name="listingType"><option value="">Buy or rent</option><option value="sale">For sale</option><option value="lease">For rent</option></select>
+        <select name="bedrooms"><option value="">Any beds</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <input name="maxPrice" type="number" placeholder="Max price">
+        <button type="submit">Search</button>
+      </form>
+      <div id="results" class="cards"></div>
+      <p class="meta" id="count"></p>
+    </section>
+    <aside>
+      <form class="enquiry" id="enquiry">
+        <h2 style="margin:0;font-size:1.1rem">Enquire about a property</h2>
+        <input name="name" placeholder="Full name" required>
+        <input name="email" type="email" placeholder="Email" required>
+        <input name="phone" placeholder="Phone (optional)">
+        <select name="intent"><option value="buy">I want to buy</option><option value="rent">I want to rent</option><option value="sell">I want to sell</option><option value="appraisal">Property appraisal</option><option value="general">General enquiry</option></select>
+        <input name="propertyId" type="hidden">
+        <textarea name="message" rows="4" placeholder="Your message" required></textarea>
+        <button type="submit">Send enquiry</button>
+        <p class="msg" id="enquiryMsg"></p>
+      </form>
+    </aside>
+  </main>
+  <script>
+    const fmt = (n) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(n);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    async function search() {
+      const params = new URLSearchParams(new FormData(document.getElementById('filters')));
+      for (const [k, v] of [...params]) if (!v) params.delete(k);
+      params.set('limit', '24');
+      const res = await fetch('/api/public/properties?' + params);
+      const body = await res.json();
+      document.getElementById('results').innerHTML = body.data.map((p) => `
+        <article class="card">
+          <div class="price">${fmt(p.price)}${p.listingType === 'lease' ? ' / yr' : ''}</div>
+          <div><strong>${esc(p.address)}</strong><br>${esc(p.suburb)} NSW ${esc(p.postcode)}</div>
+          <div class="meta">${p.bedrooms} bed · ${p.bathrooms} bath · ${p.parking} car · ${esc(p.propertyType)}</div>
+          <p class="meta">${esc(p.description)}</p>
+          <button type="button" onclick="pick('${p._id}', '${esc(p.address)}')">Enquire</button>
+        </article>`).join('') || '<p>No properties match your search.</p>';
+      document.getElementById('count').textContent = `${body.total} listings found`;
+    }
+
+    function pick(id, address) {
+      document.querySelector('#enquiry [name=propertyId]').value = id;
+      document.getElementById('enquiryMsg').textContent = `Enquiring about ${address}`;
+    }
+
+    document.getElementById('filters').addEventListener('submit', (e) => { e.preventDefault(); search(); });
+
+    document.getElementById('enquiry').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      if (!data.propertyId) delete data.propertyId;
+      const out = document.getElementById('enquiryMsg');
+      const res = await fetch('/api/public/enquiries', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+      });
+      const body = await res.json();
+      if (res.ok) { out.textContent = body.message; e.target.reset(); } else { out.textContent = body.error || 'Something went wrong'; }
+    });
+
+    search();
+  </script>
+</body>
+</html>
