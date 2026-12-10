@@ -16,13 +16,13 @@ test('API integration', { skip }, async (t) => {
   const config = require('../src/config');
   config.adminToken = ADMIN;
   const { createApp } = require('../src/app');
-  const { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog } = require('../src/models');
+  const { Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog, MatchAlert } = require('../src/models');
 
   await mongoose.connect(URI, { dbName: 'crm_test' });
   await Promise.all([
     Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({}), Buyer.deleteMany({}), Inspection.deleteMany({}),
     ScoringRule.deleteMany({}), AssignmentRule.deleteMany({}), AssignmentCursor.deleteMany({}),
-    Session.deleteMany({}), AuditLog.deleteMany({}),
+    Session.deleteMany({}), AuditLog.deleteMany({}), MatchAlert.deleteMany({}),
   ]);
   const server = createApp().listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -352,6 +352,43 @@ test('API integration', { skip }, async (t) => {
     const created = await call('GET', `/api/audit-logs?entityType=Property&action=property.create`, { key: manager.apiKey });
     assert.ok(created.body.total >= 1);
     assert.equal(String(created.body.data[0].actor), listing.id);
+  });
+
+  await t.test('listing agent queues match alerts once per buyer and listing', async () => {
+    const created = await call('POST', '/api/properties', {
+      key: listing.apiKey,
+      body: {
+        address: '22 Alert Rd', suburb: 'Surry Hills', postcode: '2010', listingType: 'sale',
+        propertyType: 'apartment', price: 1000000, bedrooms: 2, bathrooms: 1, parking: 1,
+      },
+    });
+    const alertPropertyId = created.body._id;
+    const first = await call('POST', `/api/properties/${alertPropertyId}/match-alerts`, { key: listing.apiKey });
+    assert.equal(first.status, 201);
+    assert.ok(first.body.queued >= 1, JSON.stringify(first.body));
+    const again = await call('POST', `/api/properties/${alertPropertyId}/match-alerts`, { key: listing.apiKey });
+    assert.equal(again.body.queued, 0);
+    assert.ok(again.body.skipped >= 1);
+    const alert = await MatchAlert.findOne({ property: alertPropertyId }).lean();
+    assert.equal(alert.status, 'queued');
+    assert.match(alert.subject, /22 Alert Rd/);
+    assert.equal(await MatchAlert.countDocuments({ property: alertPropertyId }), first.body.queued);
+  });
+
+  await t.test('an agent who only has shared access cannot queue alerts', async () => {
+    const res = await call('POST', `/api/properties/${propertyId}/match-alerts`, { key: buyer.apiKey });
+    assert.equal(res.status, 403);
+  });
+
+  await t.test('REAXML feed needs the feed token and lists live listings only', async () => {
+    config.feedToken = 'feed-test-token';
+    assert.equal((await fetch(`${base}/api/feeds/reaxml?token=nope`)).status, 401);
+    const res = await fetch(`${base}/api/feeds/reaxml?token=feed-test-token`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /xml/);
+    const xml = await res.text();
+    assert.match(xml, /22 Alert Rd/);
+    assert.doesNotMatch(xml, new RegExp(propertyId)); // this listing was sold by the deal test
   });
 
   server.close();

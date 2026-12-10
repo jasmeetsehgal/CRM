@@ -5,6 +5,8 @@ module.exports = {
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/crm',
   adminToken: process.env.ADMIN_TOKEN || '',
   // Base URL used when printing QR codes for open-for-inspection check-in.
+  // Shared secret for the portal feed at /api/feeds/reaxml?token=...
+  feedToken: process.env.FEED_TOKEN || '',
   publicBaseUrl: process.env.PUBLIC_BASE_URL || 'http://localhost:3000',
   // Default commission rates (fraction of the sale price or annual rent).
   defaultSaleCommissionRate: 0.025,

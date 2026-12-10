@@ -10,6 +10,7 @@ A CRM for real estate agents in Sydney. It covers:
 - **Open for inspection:** schedule inspections per listing. Print the QR code from `/api/properties/:id/qr`. Visitors check in on `public/checkin.html`, and each one becomes or updates a buyer for the listing agent in the attendee register. Sending the brochure by email or WhatsApp is not built yet.
 - **Lead scoring and assignment:** every website enquiry gets a 0-100 score and a band (hot 70+, warm 40+, cold below). The default rules cover phone number, listing enquiry, intent, wording in the message and listing price. Assignment rules run in priority order: fixed, round robin, or least loaded (fewest open leads). With no rule, the listing agent gets the lead. Admins manage rules under `/api/automation` with `X-Admin-Token`.
 - **Sign-in, roles and audit:** agents can sign in with a password and get a 7-day session token. API keys still work. Three roles: `principal` (can read the audit log), `agent` (default, full access to their own listings), and `viewer` (read only). Writes by agents are recorded in an audit log.
+- **Match alerts and portal feed:** `POST /api/properties/:id/match-alerts` queues an email for each buyer who suits a listing (one per buyer and listing). Alerts stay `queued`. Sending needs SMTP or WhatsApp credentials, which are not configured. `GET /api/feeds/reaxml?token=FEED_TOKEN` gives a REAXML-style XML feed of live listings. The layout is a draft and has not been checked against the portal spec or a portal validator. The inbound portal enquiry parser is not built, because it needs portal mailbox access.
 - **Seed data:** 100 illustrative Sydney properties across 30 suburbs, 8 sample buyers, and four sample agents.
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
@@ -90,6 +91,8 @@ All agent endpoints need `Authorization: Bearer <apiKey>`. Admin endpoints need 
 | POST | `/api/auth/logout` | agent | Ends the session behind the token. |
 | PATCH | `/api/auth/users/:id` | admin | Set `role` (`principal`, `agent`, `viewer`) and/or `password` (8+ characters). |
 | GET | `/api/audit-logs` | principal | Audit trail, newest first. Filter with `entityType`, `entityId`, `actor`, `action`. |
+| POST | `/api/properties/:id/match-alerts` | listing or managing agent | Queue an alert for each matching buyer you own or manage. Body: optional `minScore`. Returns `queued` and `skipped`. |
+| GET | `/api/feeds/reaxml` | token (`?token=FEED_TOKEN`) | REAXML-style XML of live public listings. Returns 503 when `FEED_TOKEN` is not set. |
 | GET | `/api/buyers/:id/matches` | owner or assigned agent | Properties from listings you can access that suit this buyer, best first. Query: `minScore`. |
 
 ### Example

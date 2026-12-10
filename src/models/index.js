@@ -98,6 +98,24 @@ const auditLogSchema = new Schema(
   { versionKey: false }
 );
 
+// Queued buyer match alerts. Nothing is sent until a delivery worker is configured (needs SMTP or WhatsApp credentials).
+const matchAlertSchema = new Schema(
+  {
+    buyer: { type: Schema.Types.ObjectId, ref: 'Buyer', required: true, index: true },
+    property: { type: Schema.Types.ObjectId, ref: 'Property', required: true, index: true },
+    score: { type: Number, required: true },
+    reasons: [String],
+    channel: { type: String, enum: ['email', 'whatsapp'], default: 'email' },
+    recipient: { type: String, required: true },
+    subject: { type: String, required: true },
+    body: { type: String, required: true },
+    status: { type: String, enum: ['queued', 'sent', 'failed'], default: 'queued', index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
+  },
+  { timestamps: true }
+);
+matchAlertSchema.index({ buyer: 1, property: 1 }, { unique: true });
+
 const agentSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -194,10 +212,11 @@ const Buyer = mongoose.model('Buyer', buyerSchema);
 const Inspection = mongoose.model('Inspection', inspectionSchema);
 const ScoringRule = mongoose.model('ScoringRule', scoringRuleSchema);
 const Session = mongoose.model('Session', sessionSchema);
+const MatchAlert = mongoose.model('MatchAlert', matchAlertSchema);
 const AuditLog = mongoose.model('AuditLog', auditLogSchema);
 const AssignmentRule = mongoose.model('AssignmentRule', assignmentRuleSchema);
 const AssignmentCursor = mongoose.model('AssignmentCursor', assignmentCursorSchema);
 
 module.exports = {
-  Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog,
+  Agent, Property, Lead, Deal, Buyer, Inspection, ScoringRule, AssignmentRule, AssignmentCursor, Session, AuditLog, MatchAlert,
 };

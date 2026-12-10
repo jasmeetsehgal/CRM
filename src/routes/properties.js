@@ -2,7 +2,8 @@
 
 const { recordAudit } = require('../services/audit');
 const express = require('express');
-const { Agent, Buyer, Property } = require('../models');
+const { Agent, Buyer, MatchAlert, Property } = require('../models');
+const { renderMatchAlert } = require('../services/alerts');
 const { requireAgent } = require('../middleware/auth');
 const { validateProperty, assertValid } = require('../services/validate');
 const { canAccess, canEdit, isListingAgent } = require('../services/access');
@@ -179,6 +180,40 @@ router.get('/:id/qr', async (req, res, next) => {
     const url = checkinUrl(config.publicBaseUrl, String(property._id));
     const svg = await qrSvg(url);
     return res.json({ propertyId: String(property._id), url, svg });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Queue a match alert for each buyer you own or manage who suits this listing. Only the listing or managing agent can queue alerts.
+// A buyer and listing pair gets at most one alert.
+router.post('/:id/match-alerts', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
+    const property = await Property.findById(req.params.id).lean();
+    if (!property) return notFound(res, 'Property not found');
+    if (!canEdit(property, req.agent._id)) return forbidden(res, 'Only the listing or managing agent can send alerts');
+
+    const me = req.agent._id;
+    const minScore = Number.isFinite(Number((req.body || {}).minScore)) ? Number(req.body.minScore) : MIN_SCORE_DEFAULT;
+    const buyers = await Buyer.find({ $or: [{ owner: me }, { assignedAgent: me }], email: { $ne: '' } }).lean();
+    const matches = matchBuyersForProperty(property, buyers, minScore);
+    let queued = 0;
+    let skipped = 0;
+    for (const m of matches) {
+      const { subject, body } = renderMatchAlert({ buyer: m.buyer, property, score: m.score, reasons: m.reasons });
+      try {
+        await MatchAlert.create({
+          buyer: m.buyer._id, property: property._id, score: m.score, reasons: m.reasons,
+          recipient: m.buyer.email, subject, body, createdBy: me,
+        });
+        queued += 1;
+      } catch (err) {
+        if (err.code === 11000) skipped += 1;
+        else throw err;
+      }
+    }
+    return res.status(201).json({ propertyId: String(property._id), queued, skipped });
   } catch (err) {
     return next(err);
   }

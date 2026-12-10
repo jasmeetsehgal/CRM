@@ -12,6 +12,7 @@ const inspectionRoutes = require('./routes/inspections');
 const automationRoutes = require('./routes/automation');
 const authRoutes = require('./routes/auth');
 const auditRoutes = require('./routes/audit');
+const feedRoutes = require('./routes/feeds');
 const publicRoutes = require('./routes/public');
 const { ValidationError } = require('./services/validate');
 
@@ -36,6 +37,7 @@ function createApp() {
   app.use('/api/automation', automationRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/audit-logs', auditRoutes);
+  app.use('/api/feeds', feedRoutes);
 
   app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 
