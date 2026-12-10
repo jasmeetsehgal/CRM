@@ -2,9 +2,30 @@
 
 const mongoose = require('mongoose');
 const crypto = require('crypto');
-const { PROPERTY_TYPES, PROPERTY_STATUS, LISTING_TYPES, ENQUIRY_INTENTS } = require('../services/validate');
+const {
+  PROPERTY_TYPES, PROPERTY_STATUS, LISTING_TYPES, ENQUIRY_INTENTS, BUYER_INTENTS, FINANCE_STATUSES,
+} = require('../services/validate');
 
 const { Schema } = mongoose;
+
+const buyerSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true, index: true },
+    phone: { type: String, trim: true },
+    intent: { type: String, enum: BUYER_INTENTS, required: true },
+    minPrice: { type: Number, min: 0 },
+    maxPrice: { type: Number, min: 0 },
+    minBedrooms: { type: Number, default: 0, min: 0 },
+    suburbs: [String],
+    propertyTypes: [String],
+    financeStatus: { type: String, enum: FINANCE_STATUSES, default: 'none' },
+    owner: { type: Schema.Types.ObjectId, ref: 'Agent', required: true, index: true },
+    assignedAgent: { type: Schema.Types.ObjectId, ref: 'Agent', index: true },
+    notes: { type: String, default: '' },
+  },
+  { timestamps: true }
+);
 
 const agentSchema = new Schema(
   {
@@ -93,5 +114,6 @@ const Agent = mongoose.model('Agent', agentSchema);
 const Property = mongoose.model('Property', propertySchema);
 const Lead = mongoose.model('Lead', leadSchema);
 const Deal = mongoose.model('Deal', dealSchema);
+const Buyer = mongoose.model('Buyer', buyerSchema);
 
-module.exports = { Agent, Property, Lead, Deal };
+module.exports = { Agent, Property, Lead, Deal, Buyer };

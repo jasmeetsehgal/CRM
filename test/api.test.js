@@ -16,10 +16,12 @@ test('API integration', { skip }, async (t) => {
   const config = require('../src/config');
   config.adminToken = ADMIN;
   const { createApp } = require('../src/app');
-  const { Agent, Property, Lead, Deal } = require('../src/models');
+  const { Agent, Property, Lead, Deal, Buyer } = require('../src/models');
 
   await mongoose.connect(URI, { dbName: 'crm_test' });
-  await Promise.all([Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({})]);
+  await Promise.all([
+    Agent.deleteMany({}), Property.deleteMany({}), Lead.deleteMany({}), Deal.deleteMany({}), Buyer.deleteMany({}),
+  ]);
   const server = createApp().listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -95,6 +97,64 @@ test('API integration', { skip }, async (t) => {
     const edit = await call('PATCH', `/api/properties/${propertyId}`, { key: manager.apiKey, body: { price: 910000 } });
     assert.equal(edit.status, 200);
     assert.equal(edit.body.price, 910000);
+  });
+
+  let buyerId;
+  await t.test('listing agent records a buyer and invalid buyers are rejected', async () => {
+    const bad = await call('POST', '/api/buyers', { key: listing.apiKey, body: { name: 'X', email: 'x@example.com', intent: 'sell', minPrice: 5, maxPrice: 1 } });
+    assert.equal(bad.status, 400);
+    assert.ok(bad.body.details.intent);
+    assert.ok(bad.body.details.maxPrice);
+
+    const ok = await call('POST', '/api/buyers', {
+      key: listing.apiKey,
+      body: {
+        name: 'Priya', email: 'priya@example.com', intent: 'buy', minPrice: 900000, maxPrice: 1300000,
+        minBedrooms: 2, suburbs: ['Surry Hills'], propertyTypes: ['apartment'], financeStatus: 'pre_approved',
+      },
+    });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.owner, listing.id);
+    buyerId = ok.body._id;
+  });
+
+  await t.test('buyers are visible only to their owner and assigned agent', async () => {
+    assert.equal((await call('GET', `/api/buyers/${buyerId}`, { key: stranger.apiKey })).status, 403);
+    assert.equal((await call('GET', `/api/buyers/${buyerId}`, { key: listing.apiKey })).status, 200);
+    assert.equal((await call('PATCH', `/api/buyers/${buyerId}`, { key: buyer.apiKey, body: { maxPrice: 1 } })).status, 403);
+  });
+
+  await t.test('owner can reassign a buyer to another agent who can then see them', async () => {
+    const res = await call('PATCH', `/api/buyers/${buyerId}`, { key: listing.apiKey, body: { assignedAgentId: buyer.id } });
+    assert.equal(res.status, 200);
+    assert.equal((await call('GET', `/api/buyers/${buyerId}`, { key: buyer.apiKey })).status, 200);
+    assert.equal((await call('GET', '/api/buyers', { key: buyer.apiKey })).body.total, 1);
+  });
+
+  await t.test('reverse match: property shows the buyers who suit it, only to agents with access', async () => {
+    assert.equal((await call('GET', `/api/properties/${propertyId}/matches`, { key: stranger.apiKey })).status, 403);
+    const res = await call('GET', `/api/properties/${propertyId}/matches`, { key: listing.apiKey });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 1);
+    assert.equal(res.body.data[0].buyer._id, buyerId);
+    assert.equal(res.body.data[0].score, 100);
+    assert.ok(res.body.data[0].reasons.includes('Pre-approved'));
+  });
+
+  await t.test('buyer match: buyer shows properties from listings the agent can access', async () => {
+    assert.equal((await call('GET', `/api/buyers/${buyerId}/matches`, { key: stranger.apiKey })).status, 403);
+    const res = await call('GET', `/api/buyers/${buyerId}/matches`, { key: buyer.apiKey });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 1);
+    assert.equal(res.body.data[0].property._id, propertyId);
+    assert.equal(res.body.data[0].score, 100);
+  });
+
+  await t.X, async () => {
+    const rent = await call('POST', '/api/buyers', { key: listing.apiKey, body: { name: 'Renter', email: 'renter@example.com', intent: 'rent' } });
+    assert.equal(rent.status, 201);
+    const res = await call('GET', `/api/buyers/${rent.body._id}/matches`, { key: listing.apiKey });
+    assert.equal(res.body.total, 0);
   });
 
   let leadId;

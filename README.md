@@ -6,7 +6,8 @@ A CRM for real estate agents in Sydney. It covers:
 - **Website intake:** a public listing page and enquiry form. Enquiries become leads and go to the listing agent.
 - **Sharing:** the listing agent can share a property with other agents. Shared agents can read it and see its leads. The listing agent can also appoint a managing agent, who can edit it.
 - **Commissions:** when a sale or lease is recorded, the agency commission is split between the listing, selling and managing agents. Missing roles are redistributed. Each agent can see their own commission summary.
-- **Seed data:** 100 illustrative Sydney properties across 30 suburbs, plus four sample agents.
+- **Buyers and matching:** agents record buyer or renter requirements (budget, suburbs, bedrooms, property type, finance status). A 0-100 match score ranks properties for a buyer and buyers for a property. See the matching rules below.
+- **Seed data:** 100 illustrative Sydney properties across 30 suburbs, 8 sample buyers, and four sample agents.
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
 
@@ -39,7 +40,7 @@ MONGODB_URI=mongodb://127.0.0.1:27017/crm npm run seed
 ## Run the tests
 
 ```bash
-npm run test:unit                  # commission maths, access rules, validation. No database needed.
+npm run test:unit                  # commission maths, access rules, validation, buyer matching. No database needed.
 docker compose --profile test run --rm test   # everything, including API tests against a real MongoDB
 ```
 
@@ -67,6 +68,12 @@ All agent endpoints need `Authorization: Bearer <apiKey>`. Admin endpoints need 
 | GET | `/api/public/properties` | anyone | Live, public listings. Same filters as above. |
 | GET | `/api/public/properties/:id` | anyone | Public listing detail. |
 | POST | `/api/public/enquiries` | anyone | Website intake. Body: `name`, `email`, `message`, optional `phone`, `intent`, `propertyId`. |
+| GET | `/api/properties/:id/matches` | agent with access | Buyers you own or are assigned who suit this property, best first. Query: `minScore` (default 25). |
+| GET | `/api/buyers` | agent | Buyers you own or are assigned. |
+| POST | `/api/buyers` | agent | Record a buyer. Body: `name`, `email`, `intent` (`buy` or `rent`), optional `phone`, `minPrice`, `maxPrice`, `minBedrooms`, `suburbs`, `propertyTypes`, `financeStatus`, `notes`. |
+| GET | `/api/buyers/:id` | owner or assigned agent | Buyer detail. |
+| PATCH | `/api/buyers/:id` | owner | Edit. Send `assignedAgentId` to hand the buyer to another agent (`null` to clear). |
+| GET | `/api/buyers/:id/matches` | owner or assigned agent | Properties from listings you can access that suit this buyer, best first. Query: `minScore`. |
 
 ### Example
 
@@ -95,14 +102,26 @@ src/
   app.js            Express app: routes, error handling
   server.js         Connects to MongoDB and starts the HTTP server
   config.js         Environment and commission defaults
-  models/           Mongoose schemas: Agent, Property, Lead, Deal
+  models/           Mongoose schemas: Agent, Property, Lead, Deal, Buyer
   middleware/       Admin token and agent API key checks
   routes/           REST endpoints
-  services/         Commission maths, validation, access rules
+  services/         Commission maths, validation, access rules, buyer matching
 public/index.html   Public listing and enquiry page
 scripts/            Seed script and Sydney data generator
 test/               node:test unit and API tests
 ```
+
+## Buyer matching rules
+
+Each buyer and listing gets a score out of 100 (`src/services/match.js`):
+
+- **Budget (up to 40):** price inside the buyer's range scores 40. Within 15% outside the range scores 28, within 30% scores 12. No budget set scores 15.
+- **Suburb (up to 30):** a suburb on the buyer's list scores 30. No suburb preference scores 15.
+- **Bedrooms (up to 15):** enough bedrooms scores 15, one short scores 5.
+- **Property type (up to 15):** a wanted type scores 15. No preference scores 15.
+- **Readiness:** a pre-approved or cash buyer gets +5. The total is capped at 100.
+
+Only listings of the right kind are scored. A `buy` buyer sees sales, and a `rent` buyer sees leases. Sold and leased listings are never matched. The default cut-off is 25.
 
 ## Notes on the seed data
 

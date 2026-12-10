@@ -14,6 +14,8 @@ const PROPERTY_TYPES = ['house', 'apartment', 'townhouse', 'villa', 'land', 'ter
 const PROPERTY_STATUS = ['active', 'under_offer', 'sold', 'leased', 'withdrawn'];
 const LISTING_TYPES = ['sale', 'lease'];
 const ENQUIRY_INTENTS = ['buy', 'rent', 'sell', 'appraisal', 'general'];
+const BUYER_INTENTS = ['buy', 'rent'];
+const FINANCE_STATUSES = ['none', 'pre_approved', 'cash', 'subject_to_finance'];
 
 function validateProperty(body, { partial = false } = {}) {
   const errors = {};
@@ -56,6 +58,36 @@ function validateEnquiry(body) {
   return errors;
 }
 
+function validateBuyer(body, { partial = false } = {}) {
+  const errors = {};
+  const need = (key) => !partial || body[key] !== undefined;
+  const isMoney = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+  if (need('name') && !isNonEmptyString(body.name)) errors.name = 'name is required';
+  if (need('email') && (!isNonEmptyString(body.email) || !EMAIL.test(body.email))) errors.email = 'a valid email is required';
+  if (body.phone !== undefined && !/^[+\d\s()-]{6,20}$/.test(String(body.phone))) errors.phone = 'invalid phone number';
+  if (need('intent') && !BUYER_INTENTS.includes(body.intent)) errors.intent = "must be 'buy' or 'rent'";
+  if (body.minPrice !== undefined && !isMoney(body.minPrice)) errors.minPrice = 'must be a non-negative number';
+  if (body.maxPrice !== undefined && !isMoney(body.maxPrice)) errors.maxPrice = 'must be a non-negative number';
+  if (isMoney(body.minPrice) && isMoney(body.maxPrice) && body.minPrice > body.maxPrice) {
+    errors.maxPrice = 'maxPrice must be at least minPrice';
+  }
+  if (body.minBedrooms !== undefined && !(Number.isInteger(body.minBedrooms) && body.minBedrooms >= 0)) {
+    errors.minBedrooms = 'must be a non-negative integer';
+  }
+  if (body.suburbs !== undefined && !(Array.isArray(body.suburbs) && body.suburbs.every(isNonEmptyString))) {
+    errors.suburbs = 'must be an array of suburb names';
+  }
+  if (body.propertyTypes !== undefined && !(Array.isArray(body.propertyTypes)
+    && body.propertyTypes.every((t) => PROPERTY_TYPES.includes(t)))) {
+    errors.propertyTypes = `must contain only: ${PROPERTY_TYPES.join(', ')}`;
+  }
+  if (body.financeStatus !== undefined && !FINANCE_STATUSES.includes(body.financeStatus)) {
+    errors.financeStatus = `must be one of ${FINANCE_STATUSES.join(', ')}`;
+  }
+  return errors;
+}
+
 function assertValid(errors) {
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 }
@@ -64,7 +96,10 @@ module.exports = {
   ValidationError,
   validateProperty,
   validateEnquiry,
+  validateBuyer,
   assertValid,
+  BUYER_INTENTS,
+  FINANCE_STATUSES,
   PROPERTY_TYPES,
   PROPERTY_STATUS,
   LISTING_TYPES,

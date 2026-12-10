@@ -1,10 +1,11 @@
 'use strict';
 
 const express = require('express');
-const { Agent, Property } = require('../models');
+const { Agent, Buyer, Property } = require('../models');
 const { requireAgent } = require('../middleware/auth');
 const { validateProperty, assertValid } = require('../services/validate');
 const { canAccess, canEdit, isListingAgent } = require('../services/access');
+const { matchBuyersForProperty, MIN_SCORE_DEFAULT } = require('../services/match');
 const { parsePaging, isObjectId, notFound, forbidden, propertyFilter } = require('./helpers');
 
 const router = express.Router();
@@ -134,6 +135,29 @@ router.post('/:id/share', async (req, res, next) => {
     property.sharedWith = [...existing].filter((id) => id !== String(property.listingAgent));
     await property.save();
     return res.json({ id: property.id, sharedWith: property.sharedWith });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Buyers this agent owns or is assigned who suit this property (reverse match).
+router.get('/:id/matches', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return notFound(res, 'Property not found');
+    const property = await Property.findById(req.params.id).lean();
+    if (!property) return notFound(res, 'Property not found');
+    if (!canAccess(property, req.agent._id)) return forbidden(res);
+
+    const me = req.agent._id;
+    const buyers = await Buyer.find({ $or: [{ owner: me }, { assignedAgent: me }] }).lean();
+    const minScore = Number.isFinite(Number(req.query.minScore)) ? Number(req.query.minScore) : MIN_SCORE_DEFAULT;
+    const matches = matchBuyersForProperty(property, buyers, minScore).slice(0, 50);
+    return res.json({
+      propertyId: String(property._id),
+      minScore,
+      total: matches.length,
+      data: matches.map((m) => ({ score: m.score, reasons: m.reasons, buyer: m.buyer })),
+    });
   } catch (err) {
     return next(err);
   }
