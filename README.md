@@ -17,6 +17,10 @@ A CRM for real estate agents in Sydney. It covers:
 
 Stack: Node.js 22, Express 4, MongoDB 7 with Mongoose 8, Docker Compose, and the built-in `node:test` runner.
 
+## Walkthrough video
+
+[media/crm-full-walkthrough.mp4](media/crm-full-walkthrough.mp4) (about 2 minutes, with a caption on each step) runs the app through every feature: the public listings, the customer website, staff screens, properties, leads, buyers, sharing, inspections and QR check-in, commissions, calendar sync, match alerts, the REAXML feed, and roles. Parts marked DEMO use local sandboxes and are never sent to the real services.
+
 ## Run it with Docker
 
 Requirements: Docker Desktop (or Docker Engine with the Compose plugin).
